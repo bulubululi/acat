@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 2026-12-19 23:46
+
+- shell_session: 连续空转 poll 拦截（3 次提示 / 5 次拒绝）+ 提示词规则，根治轮询耗尽步数问题。
+
 ## 2026-12-19 23:45
 
 - web_read: 正文提取优先用 trafilatura（可选依赖），未安装回退内置 HTMLParser；标题/日期仍用 HTMLParser。
@@ -62,4 +66,15 @@
 - **memory.md**：acat 项目索引已有（路径 + README.md），无需更新
 
 本地共 4 个新提交未推送：REA
+
+
+## 2026-12-19 23:46
+
+- /Users/user/tools/Agent/src/agent/tools.py
+- /Users/user/tools/Agent/src/agent/prompts.py
+
+根治方案已落地（commit `f2bca2b`），三层防护：
+
+1. **poll 默认等 30s**（上一轮已加）：一次 poll 顶半分钟
+2. **空转拦截**（本轮）：`_shell_session_message` 按会话记 `idle_polls`——连续 3 次无新输出时附加提示"不要继续 poll 刷步数，改用 run_shell 查日志"；第 5 次直接返回错误拒绝执行。有新输
 
