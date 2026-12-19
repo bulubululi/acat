@@ -747,16 +747,26 @@ def _handle_lessons(text: str, ui) -> None:
         return
     if action == "promote" and lesson_id:
         from .memory import promote_lesson
-        result = promote_lesson(lesson_id)
-        msg = {"promoted": "已转正", "duplicate": "与已有规则重复，已标记",
-               "skipped_secret": "含密钥，跳过", "not_found": "未找到",
-               "already_active": "已是 active"}.get(result, result)
-        print(msg)
+        msg_map = {"promoted": "已转正", "duplicate": "与已有规则重复，已标记",
+                   "skipped_secret": "含密钥，跳过", "not_found": "未找到",
+                   "already_active": "已是 active"}
+        ids = lesson_id.split()
+        if len(ids) == 1:
+            result = promote_lesson(ids[0])
+            print(msg_map.get(result, result))
+            return
+        for lid in ids:
+            print(f"{lid}: {msg_map.get(promote_lesson(lid), '未知结果')}")
         return
     if action == "discard" and lesson_id:
         from .memory import discard_lesson
-        result = discard_lesson(lesson_id)
-        print({"deleted": "已删除", "not_found": "未找到"}.get(result, result))
+        msg_map = {"deleted": "已删除", "not_found": "未找到"}
+        ids = lesson_id.split()
+        if len(ids) == 1:
+            print(msg_map.get(discard_lesson(ids[0]), "未知结果"))
+            return
+        for lid in ids:
+            print(f"{lid}: {msg_map.get(discard_lesson(lid), '未知结果')}")
         return
     if action == "decay":
         from .memory import decay_lessons

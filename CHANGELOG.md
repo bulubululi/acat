@@ -161,3 +161,8 @@ memory.md 索引无需更新（acat 项目已有）。本地有未推送提交�
 
 注意：重编号后，之前会话记录里引用的旧 ID（如 l
 
+
+## 2026-12-20 01:46
+
+- cli.py: `/lessons promote|discard` 支持一次传多个 id，逐个处理并逐行输出结果；单 id 输出格式不变。验证：手动模拟多 id/单 id 均正确，MemoryTests+SkillTests 53 个测试通过。
+
