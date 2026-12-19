@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 2026-12-19 23:45
+
+- web_read: 正文提取优先用 trafilatura（可选依赖），未安装回退内置 HTMLParser；标题/日期仍用 HTMLParser。
+- shell_session: poll 新增 `wait_seconds` 参数（默认 30s），减少连续轮询耗尽步数。
+- README: 删除 "3B–14B" 参数范围；GitHub Description/Topics 已设置。
+
 ## 0.01
 
 首个版本。
@@ -37,4 +43,11 @@
 代码本身已做好"没装 trafilatura 就回退"的处理，所以不装也能正常工作。要验证 trafilatura 路径的话，有两个选择：
 
 1. `python3 -m pip install --user --break-system-
+
+
+## 2026-12-19 23:43
+
+- /Users/user/tools/Agent/src/agent/tools.py
+
+已完成。`shell_session` 的 poll 现在支持 `wait_seconds` 参数（默认 30 秒），模型 poll 一次会等最多 30 秒直到有新输出或进程结束，不再每秒刷一次。已提交。
 
