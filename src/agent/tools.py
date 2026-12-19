@@ -1315,8 +1315,19 @@ def _shell_session_message(action: str, session: dict, cfg,
         status = "running" if rc is None else f"finished(exit={rc})"
         elapsed = max(0.0, time.time() - session["started"])
         label = "已运行" if rc is None else "耗时"
-        body = (_cap(text, cfg.max_output, cfg, "run_shell") if text
-                else "(没有新输出)")
+        if text:
+            session["idle_polls"] = 0
+            body = _cap(text, cfg.max_output, cfg, "run_shell")
+        else:
+            session["idle_polls"] = session.get("idle_polls", 0) + 1
+            if session["idle_polls"] >= 5:
+                return (f"错误: 会话 {sid} 已连续 {session['idle_polls']} 次 poll 无新输出，"
+                        "拒绝继续轮询。请改用 run_shell 查看日志文件，"
+                        "或做其他事，等有新进展再 poll。")
+            body = "(没有新输出)"
+            if session["idle_polls"] >= 3:
+                body += (f"\n注意: 已连续 {session['idle_polls']} 次无新输出，"
+                         "不要继续 poll 刷步数；可改用 run_shell 查日志文件。")
         return f"会话: {sid}\n状态: {status} · {label} {elapsed:.0f}s\n{body}"
     if action == "kill":
         if proc.poll() is not None:

@@ -51,3 +51,15 @@
 
 已完成。`shell_session` 的 poll 现在支持 `wait_seconds` 参数（默认 30 秒），模型 poll 一次会等最多 30 秒直到有新输出或进程结束，不再每秒刷一次。已提交。
 
+
+## 2026-12-19 23:44
+
+- /Users/user/tools/Agent/CHANGELOG.md
+
+已记录并提交（c8d6263）：
+
+- **CHANGELOG.md**：新增 2026-12-19 23:45 条目，记录 web_read（trafilatura 可选依赖）、shell_session（poll wait_seconds）、README 改动
+- **memory.md**：acat 项目索引已有（路径 + README.md），无需更新
+
+本地共 4 个新提交未推送：REA
+
