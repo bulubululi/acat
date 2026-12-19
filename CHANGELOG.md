@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 2026-12-20 00:53
+
+- prompts.py: 系统提示新增两条规则——shell 结果先看 exit code、收齐再答（信息收集完再下结论）。
+
 ## 2026-12-19 23:46
 
 - shell_session: 连续空转 poll 拦截（3 次提示 / 5 次拒绝）+ 提示词规则，根治轮询耗尽步数问题。
@@ -77,4 +81,26 @@
 
 1. **poll 默认等 30s**（上一轮已加）：一次 poll 顶半分钟
 2. **空转拦截**（本轮）：`_shell_session_message` 按会话记 `idle_polls`——连续 3 次无新输出时附加提示"不要继续 poll 刷步数，改用 run_shell 查日志"；第 5 次直接返回错误拒绝执行。有新输
+
+
+## 2026-12-19 23:46
+
+- /Users/user/tools/Agent/CHANGELOG.md
+
+已记录并提交（2cb0b67）：CHANGELOG 新增 23:46 条目，记录 shell_session 空转 poll 拦截。memory.md 索引无需更新。
+
+本地有 2 个未推送提交（空转拦截 + CHANGELOG），要推送吗？
+
+
+## 2026-12-20 00:53
+
+- /Users/user/tools/Agent/src/agent/prompts.py
+
+刚把两条新规则（退出码必查、收齐再答）写进了 acat 的系统提示词 `prompts.py`。现在检查冲突情况并汇报：
+
+**冲突检查结果：**
+
+1. **验证纪律（l_010）**：和铁律 3"汇报真实结果：不声称未验证的事"高度重叠——铁律 3 已经要求"验证了什么、什么没验证"，所以没重复写入，避免冗余。
+
+2. **回答风格（l_009）**：你的 profile.md 里已有"先给结
 
