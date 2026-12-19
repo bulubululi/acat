@@ -1,5 +1,8 @@
 # acat
 
+[![Python](https://img.shields.io/badge/python-3.8%2B-blue)](https://www.python.org/)
+[![License](https://img.shields.io/badge/license-TBD-lightgrey)](#)
+
 [中文](#acat) | [English](#english)
 
 acat 是面向本地跑的小模型（llama.cpp/Ollama/vLLM 等 OpenAI 兼容后端）做了优化的 CLI Agent，也可作为大模型打手。

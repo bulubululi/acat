@@ -123,7 +123,9 @@ BASE_TOOLS = [
             "action": {"type": "string", "enum": ["list", "poll", "kill"],
                        "description": "操作类型"},
             "session_id": {"type": "string",
-                           "description": "poll/kill 需要，形如 sh1"}},
+                           "description": "poll/kill 需要，形如 sh1"},
+            "wait_seconds": {"type": "integer",
+                             "description": "poll 时最多等待多少秒直到有新输出或进程结束, 默认 30, 最大 120"}},
             "required": ["action"]}}},
 ]
 
@@ -1298,11 +1300,16 @@ def _shell_background_result(proc, sid: str, log_path: str,
     return "\n".join(lines)
 
 
-def _shell_session_message(action: str, session: dict, cfg) -> str:
+def _shell_session_message(action: str, session: dict, cfg,
+                           wait_seconds: float = 0.0) -> str:
     proc = session["proc"]
     sid = session["id"]
     if action == "poll":
+        deadline = time.time() + max(0.0, min(wait_seconds, 120.0))
         text, offset = _read_log_delta(session["log"], session.get("offset", 0))
+        while not text and proc.poll() is None and time.time() < deadline:
+            time.sleep(0.5)
+            text, offset = _read_log_delta(session["log"], session.get("offset", 0))
         session["offset"] = offset
         rc = proc.poll()
         status = "running" if rc is None else f"finished(exit={rc})"
@@ -1345,7 +1352,11 @@ def _shell_session(a: dict, cfg) -> str:
     session = sessions.get(sid)
     if session is None:
         return f"错误: 没有这个 shell 会话: {sid}"
-    return _shell_session_message(action, session, cfg)
+    try:
+        wait = float(a.get("wait_seconds", 30))
+    except (TypeError, ValueError):
+        wait = 30.0
+    return _shell_session_message(action, session, cfg, wait)
 
 
 def _run_shell_terminal(cmd: str, cfg) -> str:

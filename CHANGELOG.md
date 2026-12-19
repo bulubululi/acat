@@ -7,3 +7,34 @@
 - 本地小模型 CLI Agent：交互/一次性任务、工具调用、会话与记忆、技能。
 - 打手模式（`-f/--machine`）：stdin JSON 任务、stdout 机器协议（json/line/diff）；`--protocol`、`--format`、`--schema`、`--constrained`；工具白名单、`allowed_files`/`allowed_fields`、diff 头校验、错误码/退出码。
 - `skills/acat-worker/` 大模型 skill；README、usage、machine 文档与自测。
+
+## 2026-12-19 23:23
+
+- /Users/user/tools/Agent/README.md
+
+已改好，中英文两处都删掉了 "3B–14B"（英文版顺带去了 "quantized"，因为它是跟着参数范围说的；如需保留告诉我）：
+
+- 中文：acat 是面向本地跑的小模型（llama.cpp/Ollama/vLLM 等 OpenAI 兼容后端）做了优化的 CLI Agent……
+- 英文：acat is a CLI Agent optimized for small local models 
+
+
+## 2026-12-19 23:25
+
+- /Users/user/tools/Agent/README.md
+
+完成，汇报一下：
+
+1. **Description**（已生效）：`CLI agent for small local models (OpenAI-compatible: llama.cpp/Ollama/vLLM) & token-saving worker for big models`
+2. **Topics**（已生效）：`llm, cli, agent, ollama, llama-
+
+
+## 2026-12-19 23:38
+
+- /Users/user/tools/Agent/src/agent/skills/web_read.py
+
+遇到 PEP 668 限制：Homebrew 的 Python 3.14 不允许直接 pip 装包（刚才那次装进了 3.9 的用户目录，3.14 用不到）。
+
+代码本身已做好"没装 trafilatura 就回退"的处理，所以不装也能正常工作。要验证 trafilatura 路径的话，有两个选择：
+
+1. `python3 -m pip install --user --break-system-
+
