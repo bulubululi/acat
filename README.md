@@ -2,7 +2,7 @@
 
 [中文](#acat) | [English](#english)
 
-acat 是面向本地跑的小参数模型（3B–14B 量化，llama.cpp/Ollama/vLLM 等 OpenAI 兼容后端）做了优化的 CLI Agent，也可作为大模型打手。
+acat 是面向本地跑的小模型（llama.cpp/Ollama/vLLM 等 OpenAI 兼容后端）做了优化的 CLI Agent，也可作为大模型打手。
 
 ## Token 节省估算
 
@@ -93,7 +93,7 @@ acat -f --format line --timeout 180s --root /tmp < task.json
 
 [中文](#acat) | English
 
-acat is a CLI Agent optimized for small local models (3B–14B, quantized; OpenAI-compatible backends such as llama.cpp, Ollama, and vLLM) and can also act as a worker for larger models.
+acat is a CLI Agent optimized for small local models (OpenAI-compatible backends such as llama.cpp, Ollama, and vLLM) and can also act as a worker for larger models.
 
 ## Token Savings Estimate
 
