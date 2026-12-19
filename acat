@@ -1,0 +1,17 @@
+#!/usr/bin/env python3
+"""acat 薄入口：保持 PATH 中的 `acat` 命令可用（`agent` 为兼容别名）。
+
+源码在 src/agent/ 包内；本文件只负责把 src 加入 sys.path 并启动 CLI。
+"""
+import os
+import sys
+
+ROOT = os.path.dirname(os.path.realpath(__file__))
+SRC = os.path.join(ROOT, "src")
+if SRC not in sys.path:
+    sys.path.insert(0, SRC)
+
+from agent.cli import main  # noqa: E402
+
+if __name__ == "__main__":
+    sys.exit(main())

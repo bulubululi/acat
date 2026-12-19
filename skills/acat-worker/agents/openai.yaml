@@ -1,0 +1,4 @@
+interface:
+  display_name: "acat worker"
+  short_description: "Offload medium-to-large, well-scoped tasks to the local acat -f worker to save tokens"
+  default_prompt: "Use $acat-worker to offload a medium-to-large, well-scoped task to the local acat -f worker, giving paths instead of file contents, and parse the machine result."
