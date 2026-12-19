@@ -1,4 +1,8 @@
-"""读取网页技能：抓取 http(s) 页面并转成纯文本，仅用标准库。"""
+"""读取网页技能：抓取 http(s) 页面并转成纯文本。
+
+正文提取优先用 trafilatura（可选依赖，pip install trafilatura），
+未安装时回退到内置的标准库 HTMLParser。
+"""
 from __future__ import annotations
 
 import codecs
@@ -203,6 +207,34 @@ class _HTMLText(HTMLParser):
         return out.strip()
 
 
+def _trafilatura_extract(html_text: str):
+    """用 trafilatura 提取正文; 未安装或失败返回 None。
+
+    返回 (title, published, body)。
+    """
+    try:
+        import trafilatura
+    except ImportError:
+        return None
+    try:
+        body = trafilatura.extract(
+            html_text, include_comments=False, include_tables=True)
+        if not body or not body.strip():
+            return None
+        meta = trafilatura.extract_metadata(html_text)
+        title = (meta.title or "") if meta else ""
+        published = ""
+        if meta is not None:
+            for attr in ("date", "published"):
+                value = getattr(meta, attr, None)
+                if value:
+                    published = str(value)
+                    break
+        return title, published, body
+    except Exception:
+        return None
+
+
 def _guess_charset(raw: bytes, header_charset: str) -> str:
     if header_charset:
         try:
@@ -369,6 +401,9 @@ def _direct_read(url, limit, cfg):
         title = parser.title()
         published = parser.date()
         body = parser.text()
+        result = _trafilatura_extract(text)
+        if result:
+            _, _, body = result
     else:
         title = ""
         published = ""
