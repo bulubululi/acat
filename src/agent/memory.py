@@ -158,8 +158,14 @@ def append_lesson(rule: str, scope: str = "", trigger=None,
     for item in lessons:
         if _lesson_key(item.get("rule", "")) == key:
             return "duplicate"
+    def _lesson_num(item):
+        try:
+            return int(str(item.get("id", "")).rsplit("_", 1)[-1])
+        except ValueError:
+            return 0
+    max_id = max((_lesson_num(i) for i in lessons), default=0)
     entry = {
-        "id": f"l_{len(lessons) + 1:03d}",
+        "id": f"l_{max_id + 1:03d}",
         "scope": scope or "",
         "type": "pitfall",
         "rule": rule,

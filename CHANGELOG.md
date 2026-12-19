@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 2026-12-20 01:41
+
+- memory.py: 修复 lesson ID 生成 bug——原用条数+1，删除条目后会撞号；改为取现有最大 ID+1。
+- 数据修复：~/.Agent/lessons.jsonl 13 条重编号（l_001~l_013），原文件备份为 lessons.jsonl.bak。
+
 ## 2026-12-20 00:53
 
 - prompts.py: 系统提示新增两条规则——shell 结果先看 exit code、收齐再答（信息收集完再下结论）。
@@ -103,4 +108,56 @@
 1. **验证纪律（l_010）**：和铁律 3"汇报真实结果：不声称未验证的事"高度重叠——铁律 3 已经要求"验证了什么、什么没验证"，所以没重复写入，避免冗余。
 
 2. **回答风格（l_009）**：你的 profile.md 里已有"先给结
+
+
+## 2026-12-20 00:57
+
+- /Users/user/tools/Agent/CHANGELOG.md
+
+已记录并提交（6603761）：
+
+- **prompts.py**：系统提示新增两条规则（exit code 检查、收齐再答）
+- **CHANGELOG.md**：补上 2026-12-20 00:53 条目
+
+memory.md 索引无需更新（acat 项目已有）。本地有未推送提交，要推送吗？
+
+
+## 2026-12-20 01:02
+
+- /Users/user/tools/Agent/日常.md
+
+已创建 `/Users/user/tools/Agent/日常.md`，列出了 5 处规则定义位置和检查要点（冲突、重复、过期等）。
+
+
+## 2026-12-20 01:27
+
+- /Users/user/tools/Agent/src/agent/prompts.py
+
+已改好，"三条铁律"合并为一条"铁律"。要提交到 git 吗？
+
+
+## 2026-12-20 01:30
+
+- /Users/user/tools/Agent/src/agent/prompts.py
+
+已替换为精简版，语法检查通过。要提交并推送吗？
+
+
+## 2026-12-20 01:33
+
+- /Users/user/tools/Agent/src/agent/prompts.py
+
+已替换为详版文言，语法通过，提交并推送完成（bdc402c → main）。
+
+
+## 2026-12-20 01:40
+
+- /Users/user/tools/Agent/src/agent/memory.py
+
+完成，两件事都做了：
+
+1. **修 bug**：`memory.py` 第 162 行改为取现有最大 ID + 1，不再用条数计数，删除条目后不会再撞号。模块导入验证通过。
+2. **重编号数据**：lessons.jsonl 13 条已按顺序重编为 l_001~l_013，验证无重复；原文件备份在 `lessons.jsonl.bak`。
+
+注意：重编号后，之前会话记录里引用的旧 ID（如 l
 
