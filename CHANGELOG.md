@@ -350,3 +350,10 @@ memory.md 索引无需更新（acat 项目已有）。本地有未推送提交�
 - ui.py：输入区去掉语法高亮（删 PygmentsLexer/MarkdownLexer 导入），输入框恢复默认样式；底栏改用深青配色，并按 truecolor/256 色分别给样式并显式指定 color_depth（避免十六进制被近似成灰）。
 - markdown.py：代码块自注册无高亮主题 `acat-plain`（#f0f0f0 浅灰底、#333333 统一深灰字），行内代码 #e6e6e6 底深灰字；其余 Markdown 渲染（标题、加粗、斜体、列表符号、链接、引用、分隔线、表格、kbd）统一只加粗/斜体/下划线，不再染色。
 - 测试：tests.test_ui_cli 59 个通过。
+
+
+## 2026-12-20 23:43 底栏新格式 + 提示符微调
+
+- ui.py：提示符目录名为 Agent 时显示为 `Acat ❯`；上下文剩余不足 50% 时提示符色块背景变深红（48;5;88），恢复后回深青。
+- ui.py + llm.py：底栏改为 `tokens: 总数 | 速度（缓存 %） | 上下文 剩余% | 模型 | 目录`；`_usage_bar_line` 按终端宽度从右往左省略（目录→模型→速度/缓存段），保留 tokens 与上下文百分比；提示符变红改成解析 `上下文 xx%`。
+- 测试：tests.test_model / tests.test_ui_cli 共 117 个通过。

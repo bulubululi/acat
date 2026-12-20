@@ -99,7 +99,7 @@ def _format_usage_lines(usage, context, elapsed=None) -> list:
 
 
 def _format_usage(usage, context, elapsed=None) -> str:
-    """单行版用量（底部状态栏用）：in/out/缓存/上下文。"""
+    """单行版用量（底栏主段）：tokens 总数 | 速度（缓存%） | 上下文剩余%。"""
     if not isinstance(usage, dict):
         return ""
     p = usage.get("prompt_tokens")
@@ -113,25 +113,30 @@ def _format_usage(usage, context, elapsed=None) -> str:
         t = int(t if t is not None else p + c)
     except (TypeError, ValueError):
         return ""
-    text = f"tokens: in {p:,} + out {c:,} = {t:,}"
+    parts = [f"tokens: {t:,}"]
+    speed = ""
     if elapsed and elapsed > 0 and c > 0:
-        text += f" | {c / elapsed:.1f} t/s"
+        speed = f"{c / elapsed:.1f} t/s"
+    cache_ratio = None
     details = usage.get("prompt_tokens_details")
     cached = details.get("cached_tokens") if isinstance(details, dict) else None
     if cached:
         try:
             cached = int(cached)
-            cache_text = f"缓存 {cached:,}"
             if p > 0:
-                ratio = min(100.0, max(0.0, cached * 100.0 / p))
-                cache_text += f" / {ratio:.1f}%"
-            text += f"（{cache_text}）"
+                cache_ratio = min(100.0, max(0.0, cached * 100.0 / p))
         except (TypeError, ValueError):
             pass
+    if speed and cache_ratio is not None:
+        parts.append(f"{speed}（缓存 {cache_ratio:.1f}%）")
+    elif speed:
+        parts.append(speed)
+    elif cache_ratio is not None:
+        parts.append(f"缓存 {cache_ratio:.1f}%")
     if context and context > 0:
         left = max(0, context - t)
-        text += f" | 上下文 {context:,}, 剩 {left:,} ({left * 100.0 / context:.1f}%)"
-    return text
+        parts.append(f"上下文 {left * 100.0 / context:.1f}%")
+    return " | ".join(parts)
 
 
 def _api_base(url: str) -> str:

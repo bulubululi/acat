@@ -106,6 +106,7 @@ class Terminal:
 
     RESET = "\033[0m"
     PROMPT_BG = "\033[48;5;24m"     # 输入提示符背景（深青）
+    PROMPT_BG_LOW = "\033[48;5;88m"  # 上下文剩余不足 50% 时的背景（深红）
     PROMPT_FG = "\033[97m"          # 输入提示符前景（亮白）
     BOLD = "\033[1m"
     DIM = "\033[2m"
@@ -320,10 +321,26 @@ class Terminal:
 
     def prompt(self, root):
         name = _prompt_label(root)
+        if name.lower() == "agent":
+            name = "Acat"
+        bg = self.PROMPT_BG_LOW if self._context_low() else self.PROMPT_BG
         if self.color:
-            return (self.paint(f" {name} ❯ ", self.PROMPT_BG, self.PROMPT_FG)
+            return (self.paint(f" {name} ❯ ", bg, self.PROMPT_FG)
                     + " ")
         return f"{name} ❯ "
+
+    def _context_low(self) -> bool:
+        """底栏用量里上下文剩余比例 < 50% 时返回 True。"""
+        text = getattr(self, "usage_text", "") or ""
+        if not text:
+            return False
+        found = re.findall(r"上下文\s*([0-9.]+)%", text)
+        if not found:
+            return False
+        try:
+            return float(found[-1]) < 50.0
+        except ValueError:
+            return False
 
     def prompt_separator(self):
         """输入行上方的细分隔线，便于在满屏输出里找到输入位置。"""
@@ -1097,7 +1114,7 @@ class _Input:
         ui = getattr(self.cfg, "ui", None)
         usage = getattr(ui, "usage_text", "") if ui is not None else ""
         if usage:
-            lines.append(usage)
+            lines.append(self._usage_bar_line(usage, ui))
         try:
             jobs = running_shell_count(self.cfg)
         except Exception:
@@ -1105,6 +1122,32 @@ class _Input:
         if jobs:
             lines.append(f"⚙ 后台任务 {jobs} 个运行中 · /jobs")
         return "\n".join(lines)
+
+    def _usage_bar_line(self, usage: str, ui):
+        """底栏用量行：用量 | 模型 | 目录，随终端宽度从右往左省略。"""
+        usage_parts = [p.strip() for p in usage.split("|") if p.strip()]
+        if not usage_parts:
+            return ""
+        model = getattr(self.cfg, "model", "") or ""
+        root = getattr(self.cfg, "root", "") or ""
+        name = _prompt_label(root) if root else ""
+        extras = [x for x in (model, name) if x]
+        if ui is None:
+            return " | ".join(usage_parts + extras)
+        width = ui._term_width()
+
+        def compose():
+            return " | ".join(usage_parts + extras)
+
+        while extras and ui._text_width(compose()) > width:
+            extras.pop()
+        while ui._text_width(compose()) > width:
+            idx = next((i for i, p in enumerate(usage_parts)
+                        if "t/s" in p or "缓存" in p), None)
+            if idx is None or len(usage_parts) <= 1:
+                break
+            usage_parts.pop(idx)
+        return compose()
 
     def _prompt_message(self):
         # 注意：prompt_toolkit 每帧重绘都会调用这个回调，

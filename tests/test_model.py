@@ -608,7 +608,7 @@ class ModelTests(AgentTestCase):
         with captured() as (out, err):
             self.assertTrue(agent.run_turn(messages, cfg))
         # 回答后照旧打印 token 统计；/status 里也分 3 行展示
-        self.assertIn("tokens: in 1,234 + out 56 = 1,290", err.getvalue())
+        self.assertIn("tokens: 1,290", err.getvalue())
         cfg.ui.rich = False
         with captured() as (out, err):
             cfg.ui.status(cfg)
@@ -650,7 +650,7 @@ class ModelTests(AgentTestCase):
                 contextlib.redirect_stdout(sink):
             self.assertTrue(agent.run_turn(messages, cfg))
         text = sink.getvalue()
-        self.assertLess(text.index("回答正文"), text.index("tokens: in 5 + out 2 = 7"))
+        self.assertLess(text.index("回答正文"), text.index("tokens: 7"))
 
     def test_streaming_has_no_fixed_bar_or_live_line(self):
         import unittest.mock as mock
@@ -676,7 +676,7 @@ class ModelTests(AgentTestCase):
         self.assertNotIn("\033[s", text)
         self.assertNotIn("生成中", text)
         self.assertNotIn("tokens: ~", text)
-        self.assertIn("tokens: in 10 + out 4 = 14", text)
+        self.assertIn("tokens: 14", text)
 
     def test_streaming_multiline_sse_data(self):
         first = {"choices": [{"delta": {"content": "多行事件"},
@@ -907,11 +907,12 @@ class ModelTests(AgentTestCase):
     def test_format_usage(self):
         text = agent._format_usage(
             make_usage(1234, 56, 1000), 10000)
-        self.assertIn("tokens: in 1,234 + out 56 = 1,290", text)
-        self.assertIn("缓存 1,000 / 81.0%", text)
-        self.assertIn("上下文 10,000", text)
-        self.assertIn("剩 8,710", text)
-        self.assertNotIn("上下文", agent._format_usage(make_usage(1, 1), 0))
+        self.assertEqual(text, "tokens: 1,290 | 缓存 81.0% | 上下文 87.1%")
+        timed = agent._format_usage(
+            make_usage(1234, 56, 1000), 10000, elapsed=1.0)
+        self.assertEqual(
+            timed, "tokens: 1,290 | 56.0 t/s（缓存 81.0%） | 上下文 87.1%")
+        self.assertEqual(agent._format_usage(make_usage(1, 1), 0), "tokens: 2")
         self.assertEqual(agent._format_usage(None, 1000), "")
 
     def test_format_usage_lines(self):

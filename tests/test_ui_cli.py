@@ -756,6 +756,39 @@ class UiAndCliTests(AgentTestCase):
         self.assertIn("tokens: in 1 + out 2 = 3", toolbar)
         self.assertNotIn("Ctrl+R", toolbar)
 
+    def test_usage_bar_adaptive(self):
+        cfg = self.cfg()
+        cfg.model = "my-model"
+        cfg.root = "/Users/user/tools/MyProj"
+        term = cfg.ui
+        term.usage_text = "tokens: 1,290 | 56.0 t/s（缓存 81.0%） | 上下文 87.1%"
+        inp = _ui._Input.__new__(_ui._Input)
+        inp.cfg = cfg
+        usage = term.usage_text
+        full = usage + " | my-model | MyProj"
+        term._term_width = lambda: 200
+        self.assertEqual(inp._toolbar(), full)
+        # 窄一点：先丢工作目录
+        term._term_width = lambda: term._text_width(usage + " | my-model")
+        line = inp._toolbar()
+        self.assertTrue(line.endswith("my-model"))
+        self.assertNotIn("MyProj", line)
+        # 再窄：丢模型
+        term._term_width = lambda: term._text_width(usage)
+        line = inp._toolbar()
+        self.assertEqual(line, usage)
+        # 极窄：丢速度/缓存段，保留 tokens 和上下文
+        term._term_width = lambda: 20
+        line = inp._toolbar()
+        self.assertIn("tokens: 1,290", line)
+        self.assertIn("上下文 87.1%", line)
+        self.assertNotIn("t/s", line)
+        # 上下文剩余 < 50% 时提示符变红
+        term.usage_text = "tokens: 1 | 上下文 40.0%"
+        self.assertTrue(term._context_low())
+        term.usage_text = "tokens: 1 | 上下文 50.0%"
+        self.assertFalse(term._context_low())
+
     def test_status_usage_three_lines(self):
         cfg = self.cfg()
         term = cfg.ui
