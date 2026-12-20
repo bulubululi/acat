@@ -15,6 +15,8 @@ from . import (
     _source_quality,
     _tavily_search,
 )
+from . import _cache
+from . import _cache
 from ._sources import remember_search_results
 
 _LAST_ITEMS = threading.local()
@@ -580,7 +582,23 @@ def _gather_search(a: dict, cfg):
     return merged, provider_label, " ".join(notes)
 
 
+def _cache_key(a: dict) -> str:
+    """按查询参数生成缓存键；实时类查询缩短 TTL 由调用方处理。"""
+    parts = [
+        str(a.get("query") or "").strip().lower(),
+        str(a.get("max_results") or ""),
+        str(a.get("time_range") or ""),
+        str(a.get("engines") or ""),
+        str(a.get("official_domain") or ""),
+    ]
+    return "search:" + "|".join(parts)
+
+
 def _search_result(a: dict, cfg) -> str:
+    key = _cache_key(a)
+    cached = _cache.get(cfg, key)
+    if cached is not None:
+        return cached + "\n（命中近期搜索缓存）"
     items, provider_label, note = _gather_search(a, cfg)
     _LAST_ITEMS.items = items
     if cfg is not None:
@@ -595,6 +613,9 @@ def _search_result(a: dict, cfg) -> str:
     hints = _runtime_hints(items, a.get("query") or "")
     if hints:
         text += "\n" + "\n".join("提示: " + hint for hint in hints)
+    if items:
+        ttl = 120 if _is_realtime_query(a.get("query") or "") else _cache.DEFAULT_TTL
+        _cache.set(cfg, key, text, ttl)
     return text
 
 

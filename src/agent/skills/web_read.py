@@ -17,6 +17,7 @@ import urllib.parse
 import urllib.request
 from html.parser import HTMLParser
 
+from . import _cache
 from ._sources import register_source
 
 TIMEOUT = 8
@@ -236,6 +237,10 @@ def _trafilatura_extract(html_text: str):
 
 
 def _guess_charset(raw: bytes, header_charset: str) -> str:
+    if raw.startswith(b"\xef\xbb\xbf"):
+        return "utf-8-sig"
+    if raw.startswith((b"\xff\xfe", b"\xfe\xff")):
+        return "utf-16"
     if header_charset:
         try:
             codecs.lookup(header_charset)
@@ -337,6 +342,36 @@ RELEASE_INDEX_NOTE = (
     "要了解特性请直接读取对应版本的公告/Release Notes 页面，不要停留在这页。")
 
 
+def _looks_like_js_page(body: str) -> bool:
+    """判断正文是否像 JS 占位页（openclaw 风格检测）。"""
+    if len(body) >= 2000:
+        return False
+    text = body.strip().lower()
+    placeholders = (
+        "loading", "you need to enable javascript", "enable js",
+        "javascript is required", "请启用 javascript", "正在加载",
+    )
+    return any(p in text for p in placeholders)
+
+
+def _spill_path(url: str) -> str:
+    import hashlib
+    import tempfile
+    digest = hashlib.sha256(url.encode()).hexdigest()[:16]
+    return os.path.join(tempfile.gettempdir(), f"acat_web_{digest}.txt")
+
+
+def _spill_body(body: str, url: str) -> str:
+    """截断时把全文写临时文件，返回提示文案。"""
+    path = _spill_path(url)
+    try:
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(body)
+        return f"\n...[已截断, 原文本约 {len(body)} 字符; 全文已存至 {path}, 可用 read_file 取回]"
+    except OSError:
+        return f"\n...[已截断, 原文本约 {len(body)} 字符]"
+
+
 def _direct_read(url, limit, cfg):
     """直接抓取并格式化一个 URL。返回 (成功结果, 状态码, 错误文案)。"""
     last_err = None
@@ -411,7 +446,7 @@ def _direct_read(url, limit, cfg):
     if not body:
         return None, 0, "错误: 没有提取到正文"
     if len(body) > limit:
-        body = body[:limit] + f"\n...[已截断, 原文本约 {len(body)} 字符]"
+        body = body[:limit] + _spill_body(body, url)
 
     sid = register_source(cfg, final_url, title=title, text=body,
                           published=published)
@@ -425,6 +460,9 @@ def _direct_read(url, limit, cfg):
         header.append(f"页面日期: {published}")
     if _is_release_index(final_url, title):
         header.append(RELEASE_INDEX_NOTE)
+    if _looks_like_js_page(body):
+        header.append("注意: 该页正文很短且疑似需要 JavaScript 渲染，内容可能不完整；"
+                      "如需完整内容请换用其它来源或搜索页面标题。")
     if clipped:
         header.append("注意: 响应超过 2 MiB, 仅读取了前 2 MiB")
     return "\n".join(header) + "\n\n" + body, 0, ""
@@ -435,6 +473,10 @@ def run(a: dict, cfg) -> str:
     if not isinstance(url, str) or not url.strip():
         return "错误: 缺少 url"
     url = _github_to_raw(url.strip())
+    cache_key = f"read:{url}"
+    cached = _cache.get(cfg, cache_key)
+    if cached is not None:
+        return cached + "\n（命中近期读取缓存）"
     try:
         limit = int(a.get("max_chars") or DEFAULT_MAX_CHARS)
     except (TypeError, ValueError):
@@ -452,13 +494,16 @@ def run(a: dict, cfg) -> str:
         sid = register_source(cfg, url, text=firecrawl)
         prefix = f"来源编号: [{sid}]\n" if sid else ""
         note = f"\n\n{RELEASE_INDEX_NOTE}" if _is_release_index(url) else ""
-        return prefix + firecrawl + note
+        result = prefix + firecrawl + note
+        _cache.set(cfg, cache_key, result)
+        return result
 
     last_code = 0
     last_error = "错误: 读取失败: 未知错误"
     for candidate in _url_candidates(url):
         result, code, error = _direct_read(candidate, limit, cfg)
         if result is not None:
+            _cache.set(cfg, cache_key, result)
             return result
         last_code, last_error = code, error
         if code == 404:

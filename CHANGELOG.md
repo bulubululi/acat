@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 2026-12-20 17:25
+
+- web_search/web_read: 新增进程内 TTL 缓存（_cache.py），15 分钟内重复搜索/读取直接复用，减少请求。
+- web_read: 截断时落盘临时文件并返回路径；新增 JS 占位页检测提示。
+
 ## 2026-12-20 01:41
 
 - memory.py: 修复 lesson ID 生成 bug——原用条数+1，删除条目后会撞号；改为取现有最大 ID+1。
@@ -165,4 +170,15 @@ memory.md 索引无需更新（acat 项目已有）。本地有未推送提交�
 ## 2026-12-20 01:46
 
 - cli.py: `/lessons promote|discard` 支持一次传多个 id，逐个处理并逐行输出结果；单 id 输出格式不变。验证：手动模拟多 id/单 id 均正确，MemoryTests+SkillTests 53 个测试通过。
+
+
+## 2026-12-20 01:46
+
+- /Users/user/tools/Agent/CHANGELOG.md
+
+记录完成：
+
+- **CHANGELOG.md**：清理了自动追加的两条混乱记录（01:40 残留 + 01:46 截断），合并为一条规范条目
+- **git**：已提交 `7a5ca5c`（cli.py + CHANGELOG）
+- **memory.md**：acat 项目索引行已存在且路径有效，无需更新
 
