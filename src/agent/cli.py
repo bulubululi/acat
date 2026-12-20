@@ -610,6 +610,26 @@ def run_chat(cfg) -> None:
         if text == "/status":
             ui.status(cfg)
             continue
+        if text == "/max" or text.startswith("/max "):
+            arg = text[4:].strip()
+            if not arg:
+                print(ui.paint(f"当前最大步数: {cfg.max_steps}"
+                               "（用法: /max <正整数>）", ui.DIM))
+                continue
+            try:
+                value = int(arg)
+            except ValueError:
+                value = 0
+            if value <= 0:
+                ui.error(f"/max 需要正整数: {arg}")
+                continue
+            if value > 1000:
+                ui.warn("最大步数过大，已截到上限 1000（避免一次消耗过多 token）")
+                value = 1000
+            cfg.max_steps = value
+            _persist_session()
+            print(ui.paint(f"已设置最大步数: {cfg.max_steps}", ui.DIM))
+            continue
         if text == "/jobs":
             print(execute("shell_session", {"action": "list"}, cfg))
             continue

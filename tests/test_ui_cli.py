@@ -69,6 +69,21 @@ class UiAndCliTests(AgentTestCase):
         self.assertIn("acat", label_line)
         self.assertNotIn("agent-2026", label_line)
 
+    def test_prompt_color_highlight_and_separator(self):
+        term = agent.Terminal(no_color=True, no_spinner=True)
+        # 关闭颜色时不输出任何 ANSI，也不打印分隔线
+        self.assertEqual(term.prompt_separator(), "")
+        self.assertNotIn("\033[", term.prompt(self.root))
+        # 开启颜色时提示符带背景色，上方有细分隔线
+        term.color = True
+        colored = term.prompt(self.root)
+        self.assertIn(term.PROMPT_BG, colored)
+        self.assertIn("❯", colored)
+        sep = term.prompt_separator()
+        self.assertTrue(sep.startswith(term.DIM))
+        self.assertIn("─", sep)
+        self.assertTrue(sep.endswith("\n"))
+
     def test_explicit_root_not_randomized(self):
         env = dict(os.environ)
         env["HOME"] = self.home
@@ -255,6 +270,26 @@ class UiAndCliTests(AgentTestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("模型请求失败", result.stderr)
         self.assertNotIn("Traceback", result.stderr)
+
+    def test_slash_max_commands(self):
+        env = dict(os.environ)
+        env["HOME"] = self.home
+        env["TERM"] = "dumb"
+        env.pop("NO_COLOR", None)
+        result = self.run_cli(
+            "-r", self.root, "--url", "http://127.0.0.1:9/x", "--context",
+            "100000", "--retries", "0", "--no-color", "--no-spinner",
+            input_text="/max\n/max abc\n/max 0\n/max 30\n/max\n/max 5000\n"
+                       "/max\n/status\n/exit\n", env=env)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("当前最大步数: 60", result.stdout)
+        self.assertIn("/max 需要正整数: abc", result.stderr)
+        self.assertIn("/max 需要正整数: 0", result.stderr)
+        self.assertIn("已设置最大步数: 30", result.stdout)
+        self.assertIn("当前最大步数: 30", result.stdout)
+        self.assertIn("已截到上限 1000", result.stdout)
+        self.assertIn("当前最大步数: 1000", result.stdout)
+        self.assertIn("最大步数   1000", result.stdout)
 
     def test_interactive_commands_and_history(self):
         env = dict(os.environ)
@@ -788,7 +823,6 @@ class UiAndCliTests(AgentTestCase):
             term.tool_result(text, temp_root=self.temp_root)
         self.assertIn("      14", out.getvalue())
         self.assertNotIn("已保存", out.getvalue())
-        self.assertTrue(term.last_saved_path.endswith(".txt"))
         names = [n for n in os.listdir(self.temp_root)
                  if n.startswith("agent-tool-") and n.endswith(".txt")]
         self.assertEqual(len(names), 1)

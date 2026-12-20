@@ -319,3 +319,11 @@ memory.md 索引无需更新（acat 项目已有）。本地有未推送提交�
 ### 1. `tools.py` 再拆分
 - `tools.py` 从 1153 行减到 **647 行**，shell 相关代码（`run_shell`、`shell_session`、危险命令拦截、后台会话管理）已拆入 `tools_shell.py`（558 行），与 `tools_fs.py` 对
 
+
+## 2026-12-20 21:40 界面改进：输入提示符高亮、按终端宽度截断、/max 命令
+
+- ui.py：TTY 且开启颜色时输入提示符改为深青底亮白字（PROMPT_BG/PROMPT_FG），输入行上方加暗色细分隔线（prompt_separator()）；--no-color/非 TTY 仍为纯文本 `acat ❯ `。
+- ui.py：新增 _term_width/_text_width/_clip_width（CJK 按 2 列计）；工具参数（原 200/80 字符）、结果预览（原 160）、错误摘要、搜索标题、进展播报（原 120）改为按终端宽度动态截断。
+- cli.py + ui.py：新增 /max [N] 命令，查看/设置 cfg.max_steps（正整数，上限 1000），立即生效并写入 /status、/help、Tab 补全；docs/usage.md 同步。
+- 清理死代码：Terminal.last_saved_path、cont_prompt()、_inline_markdown()、_md_line() 及其测试断言。
+- 测试：新增 test_prompt_color_highlight_and_separator、test_slash_max_commands；241 测试全过。

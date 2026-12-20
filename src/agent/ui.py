@@ -79,6 +79,7 @@ COMMAND_HELP = [
     ("/n", "交接新对话：先把当前会话生成交接报告存盘，再带着报告开新对话"),
     ("/cd", "<目录> 切换根目录（保留对话）"),
     ("/status", "显示当前配置与上下文额度"),
+    ("/max", "查看/设置最大步数：/max 或 /max <正整数>"),
     ("/model", "列出模型 profile；/model <名字> 切换（下一轮生效）"),
     ("/jobs", "查看后台 shell 会话；/jobs kill <id> 终止"),
     ("/me", "查看用户长期信息；/me <内容> 追加长期偏好"),
@@ -111,9 +112,9 @@ def _prompt_label(root: str) -> str:
 class Terminal:
     """终端输出样式；非 TTY 时自动降级为纯文本。"""
 
-    last_saved_path = None  # 最近一次落盘的完整工具输出路径（显示在底栏）
-
     RESET = "\033[0m"
+    PROMPT_BG = "\033[48;5;24m"     # 输入提示符背景（深青）
+    PROMPT_FG = "\033[97m"          # 输入提示符前景（亮白）
     BOLD = "\033[1m"
     DIM = "\033[2m"
     RED = "\033[31m"
@@ -239,12 +240,6 @@ class Terminal:
             return text
         return "".join(codes) + text + self.RESET
 
-    def _inline_markdown(self, text: str, base=()) -> str:
-        return md.inline_markdown(self, text, base)
-
-    def _md_line(self, line: str, state: dict) -> str:
-        return md.md_line(self, line, state)
-
     def rich_enabled(self) -> bool:
         return bool(_HAS_RICH and self.rich)
 
@@ -305,10 +300,18 @@ class Terminal:
 
     def prompt(self, root):
         name = _prompt_label(root)
-        return f"{self.paint(name, self.BOLD)} {self.paint('❯', self.CYAN)} "
+        if self.color:
+            return (self.paint(f" {name} ❯ ", self.PROMPT_BG, self.PROMPT_FG)
+                    + " ")
+        return f"{name} ❯ "
 
-    def cont_prompt(self):
-        return "  …> "
+    def prompt_separator(self):
+        """输入行上方的细分隔线，便于在满屏输出里找到输入位置。"""
+        if not self.color:
+            return ""
+        columns, _ = self._term_size()
+        width = max(20, min(columns, 80))
+        return self.paint("─" * width, self.DIM) + "\n"
 
     def help(self):
         print()
@@ -434,31 +437,33 @@ class Terminal:
         step_text = self.paint(f"[{step}]", self.DIM)
         arrow = self.paint("→", self.DIM)
         name_text = self.paint(name, self.BOLD, self.CYAN)
+        icon = self.tool_icon(name)
+        # 按终端宽度预留前缀和行尾 ✓ 的位置，参数值最多占剩余列数
+        prefix_plain = f"[{step}] {icon} → {name} "
+        avail = max(20, self._term_width() - self._text_width(prefix_plain) - 1)
         args_text = ""
         if brief:
             # 安静模式: 只附关键参数(路径/查询/命令), 一行不刷屏
-            args_text = self._brief_args(args)
+            args_text = self._brief_args(args, avail)
         else:
             try:
                 args_text = json.dumps(args, ensure_ascii=False)
             except (TypeError, ValueError):
                 args_text = str(args)
-            if len(args_text) > 80:
-                args_text = args_text[:77] + "..."
+            args_text = self._clip_width(args_text, avail)
         if brief:
             # 安静模式: 调用行先攒着, 拿到结果再一次性打"整行+✓/✗",
             # 避免 spinner 用 \r 重绘把未完结的行盖掉
-            self._pending = (step_text, self.tool_icon(name), arrow, name_text,
+            self._pending = (step_text, icon, arrow, name_text,
                              self.paint(args_text, self.DIM))
             return
         lead = "" if self._at_line_start else "\n"
-        print(f"{lead}{step_text} {self.tool_icon(name)} {arrow} {name_text} "
+        print(f"{lead}{step_text} {icon} {arrow} {name_text} "
               f"{self.paint(args_text, self.DIM)}".rstrip(), end="\n", flush=True)
         self._at_line_start = False
 
-    @staticmethod
-    def _brief_args(args) -> str:
-        """挑出最能定位这次调用的一个参数值, 压平换行后截到 200 字符。"""
+    def _brief_args(self, args, max_cols: int = 200) -> str:
+        """挑出最能定位这次调用的一个参数值, 压平换行后按终端宽度截断。"""
         if not isinstance(args, dict):
             return ""
         for key in ("pattern", "query", "cmd", "path", "url", "name",
@@ -466,7 +471,7 @@ class Terminal:
             v = args.get(key)
             if isinstance(v, str) and v:
                 line = " ".join(v.split())  # 多行命令压成一行, 否则 python -c " 只剩半截
-                return line[:200] + ("..." if len(line) > 200 else "")
+                return self._clip_width(line, max_cols)
         return ""
 
     def tool_result(self, result, temp_root=None, brief=False, name=None):
@@ -477,9 +482,9 @@ class Terminal:
         if brief and name == "shell_session" and not is_err:
             # shell_session 成功时也显示返回内容, 方便看后台任务状态
             lines = text.splitlines() or ["(无输出)"]
+            width = self._term_width()
             for i, line in enumerate(lines[:TOOL_OUTPUT_PREVIEW_LINES]):
-                if len(line) > 160:
-                    line = line[:157] + "..."
+                line = self._clip_width(line, width - 6)
                 prefix = "    ← " if i == 0 else "      "
                 print(self.paint(prefix + line, self.DIM), flush=True)
             self._at_line_start = True
@@ -497,14 +502,18 @@ class Terminal:
                           end="\n", flush=True)
                     self._at_line_start = True
                     return
+                err_line = self._clip_width(text.splitlines()[0],
+                                            self._term_width() - 8)
                 print(f"{lead}{step_text} {icon} {arrow} {name_text} {args_text}\n"
-                      f"    ← ✗ {self.paint(text.splitlines()[0][:160], self.RED)}\n",
+                      f"    ← ✗ {self.paint(err_line, self.RED)}\n",
                       end="", flush=True)
                 self._at_line_start = True
                 return
             if is_err:
                 lead = "" if self._at_line_start else "\n"
-                print(f"{lead}    ← ✗ {self.paint(text.splitlines()[0][:160], self.RED)}\n",
+                err_line = self._clip_width(text.splitlines()[0],
+                                            self._term_width() - 8)
+                print(f"{lead}    ← ✗ {self.paint(err_line, self.RED)}\n",
                       flush=True)
                 self._at_line_start = True
             else:
@@ -514,17 +523,15 @@ class Terminal:
             return
         lines = text.splitlines() or ["(无输出)"]
         style = (self.RED,) if is_err else (self.DIM,)
+        width = self._term_width()
         for i, line in enumerate(lines[:TOOL_OUTPUT_PREVIEW_LINES]):
-            if len(line) > 160:
-                line = line[:157] + "..."
+            line = self._clip_width(line, width - (8 if i == 0 else 6))
             prefix = f"    ← {mark} " if i == 0 else "      "
             print(self.paint(prefix + line, *style), flush=True)
         if (len(lines) > TOOL_OUTPUT_PREVIEW_LINES
                 or len(text) > TOOL_OUTPUT_FILE_THRESHOLD):
-            path = self._save_tool_output(text, temp_root)
-            if path:
-                Terminal.last_saved_path = path
-            elif len(lines) > TOOL_OUTPUT_PREVIEW_LINES:
+            saved = self._save_tool_output(text, temp_root)
+            if not saved and len(lines) > TOOL_OUTPUT_PREVIEW_LINES:
                 print(self.paint(
                     f"      … 其余 {len(lines) - TOOL_OUTPUT_PREVIEW_LINES} 行已省略",
                     self.DIM), flush=True)
@@ -555,12 +562,15 @@ class Terminal:
         print(self.paint("  搜索结果（标题 / 日期）", self.DIM))
         for index, item in enumerate(items, 1):
             title = " ".join(str(item.get("title") or "(无标题)").split())
-            if len(title) > 120:
-                title = title[:117] + "..."
             date = str(
                 item.get("published_at") or item.get("published")
                 or item.get("publishedDate") or "")
             date = date or "日期未提供"
+            prefix = f"    R{index}. "
+            suffix = f" — {date}"
+            title = self._clip_width(
+                title, self._term_width() - self._text_width(prefix)
+                - self._text_width(suffix))
             print(f"    R{index}. {title} — {self.paint(date, self.DIM)}")
 
     def note(self, step, text):
@@ -568,10 +578,10 @@ class Terminal:
         text = " ".join((text or "").split())
         if not text:
             return
-        if len(text) > 120:
-            text = text[:117] + "..."
-        lead = "" if self._at_line_start else "\n"
         step_text = self.paint(f"[{step}]", self.DIM)
+        limit = self._term_width() - len(f"[{step}] ") - 2
+        text = self._clip_width(text, limit)
+        lead = "" if self._at_line_start else "\n"
         print(f"{lead}{step_text} 💬 {self.paint(text, self.DIM)}",
               end="\n", flush=True)
         self._at_line_start = False
@@ -632,6 +642,32 @@ class Terminal:
         if ord(ch) < 32 or ord(ch) == 127:
             return 0
         return 2 if unicodedata.east_asian_width(ch) in ("W", "F") else 1
+
+    def _term_width(self) -> int:
+        columns, _ = self._term_size()
+        return max(20, columns)
+
+    def _text_width(self, text: str) -> int:
+        return sum(self._char_width(ch) for ch in (text or ""))
+
+    def _clip_width(self, text: str, max_cols: int,
+                    ellipsis: str = "...") -> str:
+        """按终端显示宽度截断（CJK 占 2 列），超长时末尾加省略号。"""
+        text = text or ""
+        if max_cols <= 0 or self._text_width(text) <= max_cols:
+            return text
+        limit = max_cols - self._text_width(ellipsis)
+        if limit <= 0:
+            return ellipsis[:max_cols]
+        out = []
+        width = 0
+        for ch in text:
+            w = self._char_width(ch)
+            if width + w > limit:
+                break
+            out.append(ch)
+            width += w
+        return "".join(out) + ellipsis
 
     def reasoning_capable(self) -> bool:
         return bool(self.rich and sys.stderr.isatty()
@@ -923,11 +959,13 @@ class _Input:
 
     def _prompt_message(self):
         ui = getattr(self.cfg, "ui", None)
-        label = (ui.prompt(self.cfg.root) if ui is not None
-                 else f"{_prompt_label(self.cfg.root)} ❯ ")
+        if ui is not None:
+            text = ui.prompt_separator() + ui.prompt(self.cfg.root)
+        else:
+            text = f"{_prompt_label(self.cfg.root)} ❯ "
         if _PTANSI is not None:
-            return _PTANSI(label)
-        return label
+            return _PTANSI(text)
+        return text
 
     def _setup_readline(self):
         rl = _readline
@@ -996,6 +1034,10 @@ class _Input:
         ui = getattr(self.cfg, "ui", None)
         prompt_text = (ui.prompt(root) if ui is not None
                        else f"{_prompt_label(root)} ❯ ")
+        if ui is not None:
+            sep = ui.prompt_separator()
+            if sep:
+                print(sep, end="", flush=True)
         try:
             line = input(prompt_text)
         except EOFError:
