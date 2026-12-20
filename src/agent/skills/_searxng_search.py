@@ -7,7 +7,7 @@ import urllib.parse
 
 from . import _http_search
 
-TIMEOUT = 8
+TIMEOUT = _http_search.TIMEOUT
 USER_AGENT = "acat/3.44 (SearXNG)"
 VALID_TIME_RANGES = {"day", "week", "month", "year"}
 
@@ -95,4 +95,17 @@ def search(a: dict, cfg):
         })
         if len(items) >= limit:
             break
+    if not items:
+        # 无结果时带上上游引擎的故障原因，方便排查（SearXNG 自身返回 200）
+        bad = data.get("unresponsive_engines") if isinstance(data, dict) else None
+        if isinstance(bad, list) and bad:
+            parts = []
+            for entry in bad[:5]:
+                if isinstance(entry, (list, tuple)) and entry:
+                    parts.append(f"{entry[0]}: "
+                                 f"{entry[1] if len(entry) > 1 else ''}".strip())
+                elif entry:
+                    parts.append(str(entry))
+            if parts:
+                return [], "无结果（上游引擎不可用: " + "; ".join(parts) + "）"
     return items, ""

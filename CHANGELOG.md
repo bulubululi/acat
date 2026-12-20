@@ -327,3 +327,11 @@ memory.md 索引无需更新（acat 项目已有）。本地有未推送提交�
 - cli.py + ui.py：新增 /max [N] 命令，查看/设置 cfg.max_steps（正整数，上限 1000），立即生效并写入 /status、/help、Tab 补全；docs/usage.md 同步。
 - 清理死代码：Terminal.last_saved_path、cont_prompt()、_inline_markdown()、_md_line() 及其测试断言。
 - 测试：新增 test_prompt_color_highlight_and_separator、test_slash_max_commands；241 测试全过。
+
+## 2026-12-20 22:21 界面/搜索体验与提示词精简
+
+- ui.py + tools_shell.py：run_shell 启动后立刻打印 `--> log: 路径`，完成后用 ANSI 光标上移把该行原地改写为 `✓   log: 路径`（非 TTY 退回另起一行）；删掉工具图标 ⚙️🌐📖 等（TOOL_ICONS/tool_icon）。
+- ui.py + llm.py：回答区改为方案 B —— 回答上下各一条暗色分隔线（answer_rule()，宽 20~80 列），流式与非流式一致。
+- skills/_http_search.py：TIMEOUT 8→15；_searxng_search.py 复用该常量；web_search.py SEARCH_DEADLINE 8→20（须大于单次超时，原来 deadline 等于 timeout 导致慢后端必超时）；SearXNG 0 结果时带出 unresponsive_engines 原因；全后端失败时提示“全部搜索源不可用”。
+- 提示词精简（输出已承载的规则删掉）：web_search PROMPT 613→257 字，web_read 205→146，context7 147→75，vision 138→85；web_search 结果末尾固定加一句“要引用的页面先用 web_read 打开，回答写 S 编号”。技能提示词合计 1475→1363 字。
+- 测试：241 全过。

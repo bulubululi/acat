@@ -558,6 +558,7 @@ def _parse_sse(resp, cfg, label: str, state=None, step=None,
     output_started = False
     renderer = None
     prefix_printed = False
+    ends_newline = True
     sp = ui.thinking(label)
     sp.__enter__()
     spinner_stopped = False
@@ -637,10 +638,12 @@ def _parse_sse(resp, cfg, label: str, state=None, step=None,
                         if not prefix_printed:
                             prefix_printed = True
                             print()
+                            print(ui.paint(ui.answer_rule(), ui.DIM), flush=True)
                             if show_header and step is not None:
                                 print(ui.paint(f"✻ 完成 [{step}]", ui.BOLD,
                                                ui.GREEN), flush=True)
                         print(out, end="", flush=True)
+                        ends_newline = out.endswith("\n")
                         printed = True
                         if state is not None:
                             state["printed"] = True
@@ -670,13 +673,19 @@ def _parse_sse(resp, cfg, label: str, state=None, step=None,
                 if not prefix_printed:
                     prefix_printed = True
                     print()
+                    print(ui.paint(ui.answer_rule(), ui.DIM), flush=True)
                     if show_header and step is not None:
                         print(ui.paint(f"✻ 完成 [{step}]", ui.BOLD,
                                        ui.GREEN), flush=True)
                 print(tail, end="", flush=True)
+                ends_newline = tail.endswith("\n")
                 printed = True
                 if state is not None:
                     state["printed"] = True
+        if printed:
+            if not ends_newline:
+                print()
+            print(ui.paint(ui.answer_rule(), ui.DIM), flush=True)
         stop_spinner()
 
     if not content_parts and not tool_calls and finish is None:

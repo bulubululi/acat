@@ -10,7 +10,7 @@ import urllib.request
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 
-TIMEOUT = 8
+TIMEOUT = 15  # 单次请求超时（秒）：各搜索后端实测响应 8~22s，8s 太紧
 MAX_BYTES = 2 * 1024 * 1024
 MAX_ATTEMPTS = 2
 RETRY_DELAYS = (0.5,)

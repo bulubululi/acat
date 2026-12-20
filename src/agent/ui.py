@@ -129,6 +129,7 @@ class Terminal:
     def __init__(self, no_color: bool = False, no_spinner: bool = False):
         self._at_line_start = True  # 光标是否在行首, 不在则先补换行再开新行
         self._pending = None  # brief 模式暂存的工具行, 拿到结果再打
+        self._shell_started = False  # 本步 run_shell 已提前打印命令行和日志地址
         tty = sys.stdout.isatty()
         self.color = bool(
             not no_color
@@ -242,6 +243,12 @@ class Terminal:
 
     def rich_enabled(self) -> bool:
         return bool(_HAS_RICH and self.rich)
+
+    def answer_rule(self) -> str:
+        """回答区上下分隔线，便于和工具行区分。"""
+        columns, _ = self._term_size()
+        width = max(20, min(columns, 80))
+        return "─" * width
 
     def markdown(self, text: str) -> str:
         """Markdown 渲染：有 rich 时用 rich（代码高亮/表格），否则手写降级。"""
@@ -416,30 +423,21 @@ class Terminal:
         print(buf.getvalue().rstrip("\n"))
         print()
 
-    # 工具图标：按工具名前缀匹配
-    TOOL_ICONS = (
-        ("web", "🌐"), ("search", "🔍"), ("read", "📖"), ("get", "📖"),
-        ("list", "📖"), ("glob", "📖"), ("grep", "📖"), ("find", "📖"),
-        ("write", "📝"), ("edit", "📝"), ("create", "📝"), ("patch", "📝"),
-        ("shell", "⚙️"), ("bash", "⚙️"), ("exec", "⚙️"), ("run", "⚙️"),
-        ("python", "🐍"),
-    )
-
-    @classmethod
-    def tool_icon(cls, name: str) -> str:
-        low = (name or "").lower()
-        for prefix, icon in cls.TOOL_ICONS:
-            if prefix in low:
-                return icon
-        return "🛠️"
+    def _rewrite_prev_line(self, text: str) -> None:
+        """把上一行原地改写成 text（TTY 用 ANSI 光标上移；非 TTY 只能另起一行）。"""
+        if sys.stdout.isatty():
+            sys.stdout.write(f"\033[1A\r\033[2K{text}\n")
+            sys.stdout.flush()
+        else:
+            print(text, flush=True)
 
     def tool_call(self, step, name, args, brief=False):
+        self._shell_started = False
         step_text = self.paint(f"[{step}]", self.DIM)
         arrow = self.paint("→", self.DIM)
         name_text = self.paint(name, self.BOLD, self.CYAN)
-        icon = self.tool_icon(name)
         # 按终端宽度预留前缀和行尾 ✓ 的位置，参数值最多占剩余列数
-        prefix_plain = f"[{step}] {icon} → {name} "
+        prefix_plain = f"[{step}] → {name} "
         avail = max(20, self._term_width() - self._text_width(prefix_plain) - 1)
         args_text = ""
         if brief:
@@ -454,13 +452,35 @@ class Terminal:
         if brief:
             # 安静模式: 调用行先攒着, 拿到结果再一次性打"整行+✓/✗",
             # 避免 spinner 用 \r 重绘把未完结的行盖掉
-            self._pending = (step_text, icon, arrow, name_text,
+            self._pending = (step_text, arrow, name_text,
                              self.paint(args_text, self.DIM))
             return
         lead = "" if self._at_line_start else "\n"
-        print(f"{lead}{step_text} {icon} {arrow} {name_text} "
+        print(f"{lead}{step_text} {arrow} {name_text} "
               f"{self.paint(args_text, self.DIM)}".rstrip(), end="\n", flush=True)
         self._at_line_start = False
+
+    def shell_log_started(self, log_path: str) -> None:
+        """run_shell 开始执行时立即打印命令行与日志地址，不等运行结束。"""
+        pending = getattr(self, "_pending", None)
+        if pending:
+            self._pending = None
+            step_text, arrow, name_text, args_text = pending
+            lead = "" if self._at_line_start else "\n"
+            print(f"{lead}{step_text} {arrow} {name_text} {args_text}".rstrip(),
+                  flush=True)
+            self._shell_started = True
+        print(self.paint(f"     --> log:  {log_path}", self.DIM), flush=True)
+        self._at_line_start = True
+
+    @staticmethod
+    def _result_log_path(text: str) -> str:
+        """从工具返回文本里取出 `日志: <path>` 的路径（没有则返回 ""）。"""
+        for line in (text or "").splitlines():
+            line = line.strip()
+            if line.startswith("日志:"):
+                return line[len("日志:"):].strip()
+        return ""
 
     def _brief_args(self, args, max_cols: int = 200) -> str:
         """挑出最能定位这次调用的一个参数值, 压平换行后按终端宽度截断。"""
@@ -495,18 +515,44 @@ class Terminal:
             self._pending = None
             if pending:
                 lead = "" if self._at_line_start else "\n"
-                step_text, icon, arrow, name_text, args_text = pending
+                step_text, arrow, name_text, args_text = pending
                 if not is_err:
-                    print(f"{lead}{step_text} {icon} {arrow} {name_text} {args_text} "
+                    print(f"{lead}{step_text} {arrow} {name_text} {args_text} "
                           f"{self.paint('✓', self.GREEN)}\n".rstrip() + "",
                           end="\n", flush=True)
+                    log_line = self._result_log_path(text)
+                    if log_line:
+                        print(self.paint(f"     --> log:  {log_line}", self.DIM),
+                              flush=True)
                     self._at_line_start = True
                     return
                 err_line = self._clip_width(text.splitlines()[0],
                                             self._term_width() - 8)
-                print(f"{lead}{step_text} {icon} {arrow} {name_text} {args_text}\n"
+                print(f"{lead}{step_text} {arrow} {name_text} {args_text}\n"
                       f"    ← ✗ {self.paint(err_line, self.RED)}\n",
                       end="", flush=True)
+                self._at_line_start = True
+                return
+            if getattr(self, "_shell_started", False):
+                # run_shell 开始时已打印命令行和日志地址；把日志行原地改写为结果行
+                self._shell_started = False
+                log_line = self._result_log_path(text)
+                if is_err:
+                    err_line = self._clip_width(text.splitlines()[0],
+                                                self._term_width() - 8)
+                    mark_text = (f"     {self.paint('✗', self.RED)}   "
+                                 f"{self.paint('log: ' + log_line, self.DIM)}"
+                                 if log_line
+                                 else f"     {self.paint('✗', self.RED)}")
+                    self._rewrite_prev_line(mark_text)
+                    print(f"    ← ✗ {self.paint(err_line, self.RED)}",
+                          flush=True)
+                elif log_line:
+                    self._rewrite_prev_line(
+                        f"     {self.paint('✓', self.GREEN)}   "
+                        f"{self.paint('log: ' + log_line, self.DIM)}")
+                else:
+                    self._rewrite_prev_line(f"     {self.paint('✓', self.GREEN)}")
                 self._at_line_start = True
                 return
             if is_err:
@@ -588,6 +634,7 @@ class Terminal:
 
     def answer(self, step, content, show_header=True, elapsed=None):
         print()
+        print(self.paint(self.answer_rule(), self.DIM))
         if show_header:
             header = f"✻ 完成 [{step}]"
             if elapsed:
@@ -595,6 +642,7 @@ class Terminal:
             print(self.paint(header, self.BOLD, self.GREEN))
         body = content or "(空响应)"
         print(self.markdown(body) if self.rich else body)
+        print(self.paint(self.answer_rule(), self.DIM))
 
     def references(self, sources, missing=None):
         """显示页面级引用来源；sources 由工具返回的元数据生成。"""

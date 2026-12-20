@@ -470,6 +470,14 @@ def _run_shell_session(cmd: str, cfg, a: dict, ui, background: bool) -> str:
         proc = _spawn_shell(cmd, cfg, log_path)
     except OSError as e:
         return f"启动命令失败: {e}"
+    # 命令一开始就打印日志地址，不用等运行结束
+    if ui is not None:
+        notify = getattr(ui, "shell_log_started", None)
+        if callable(notify):
+            try:
+                notify(log_path)
+            except Exception:
+                pass
 
     if background:
         sid = _register_shell_session(cfg, proc, cmd, log_path)
@@ -513,13 +521,15 @@ def _run_shell_session(cmd: str, cfg, a: dict, ui, background: bool) -> str:
                 if live_truncated else "")
         text = _cwd_hint(cmd, proc.returncode,
                          f"exit={proc.returncode}\n{out}{note}", cfg)
-        return _cap(text, cfg.max_output, cfg, "run_shell")
+        return _cap(text, cfg.max_output, cfg, "run_shell") + \
+            f"\n日志: {log_path}"
 
     if hard_s <= yield_s:
         _terminate_shell_process(proc)
         out = _read_log_all(log_path)
         return _cap(f"命令超时({hard_s}s), 已终止\n{out}",
-                    max(cfg.max_output, 200), cfg, "run_shell")
+                    max(cfg.max_output, 200), cfg, "run_shell") + \
+            f"\n日志: {log_path}"
 
     sid = _register_shell_session(cfg, proc, cmd, log_path)
     if sid is None:

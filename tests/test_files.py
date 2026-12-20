@@ -581,6 +581,12 @@ class FileToolTests(AgentTestCase):
         self.assertIn("err", out)
         out = agent.execute("run_shell", {"cmd": "exit 3"}, cfg)
         self.assertTrue(out.startswith("exit=3"))
+        # 前台成功/失败都会在结果末尾给出日志路径，且文件确实存在
+        log_lines = [l for l in out.splitlines() if l.startswith("日志: ")]
+        self.assertEqual(len(log_lines), 1, out)
+        log_path = log_lines[0][len("日志: "):].strip()
+        self.assertTrue(os.path.isfile(log_path))
+        self.assertIn("acat_bg_logs", log_path)
 
         cfg.allow_shell = False
         out = agent.execute("run_shell", {"cmd": "echo hi"}, cfg)
