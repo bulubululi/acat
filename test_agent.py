@@ -868,8 +868,8 @@ class FileToolTests(AgentTestCase):
         self.assertIn("edit_file", text)
         self.assertIn("grep", text)
         self.assertIn("web_search", text)
-        self.assertIn("汇报真实结果", text)
-        self.assertIn("只碰用户要求的部分", text)
+        self.assertIn("据实报所改、已验与未验", text)
+        self.assertIn("唯触所命", text)
         self.assertIn("acat", text)
         # system 跨轮稳定：当前时间和召回的踩坑经验由 turn_context 随用户消息注入
         self.assertNotIn("当前时间: ", text)
