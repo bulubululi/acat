@@ -51,7 +51,13 @@ def index_output(cfg, log_path: str, tool: str, text: str) -> bool:
     try:
         conn = _connect(cfg)
         with conn:
-            conn.execute("DELETE FROM tool_outputs WHERE path = ?", (log_path,))
+            # path 每次落盘都是新文件；先查再删，重复索引同一 path 时才真正删除
+            exists = conn.execute(
+                "SELECT 1 FROM tool_outputs WHERE path = ? LIMIT 1",
+                (log_path,)).fetchone()
+            if exists:
+                conn.execute("DELETE FROM tool_outputs WHERE path = ?",
+                             (log_path,))
             conn.execute(
                 "INSERT INTO tool_outputs(content, path, tool, root, created) "
                 "VALUES (?, ?, ?, ?, ?)",

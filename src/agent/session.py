@@ -64,6 +64,8 @@ def _write_json_atomic(path: str, data: dict) -> None:
     try:
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False)
+            f.flush()
+            os.fsync(f.fileno())
         try:
             os.chmod(tmp, 0o600)
         except OSError:

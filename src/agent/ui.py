@@ -469,11 +469,21 @@ class Terminal:
                 return line[:200] + ("..." if len(line) > 200 else "")
         return ""
 
-    def tool_result(self, result, temp_root=None, brief=False):
+    def tool_result(self, result, temp_root=None, brief=False, name=None):
         text = result or ""
         is_err = is_error_result(text)
         mark = self.paint("✗" if is_err else "✓",
                           self.RED if is_err else self.GREEN)
+        if brief and name == "shell_session" and not is_err:
+            # shell_session 成功时也显示返回内容, 方便看后台任务状态
+            lines = text.splitlines() or ["(无输出)"]
+            for i, line in enumerate(lines[:TOOL_OUTPUT_PREVIEW_LINES]):
+                if len(line) > 160:
+                    line = line[:157] + "..."
+                prefix = "    ← " if i == 0 else "      "
+                print(self.paint(prefix + line, self.DIM), flush=True)
+            self._at_line_start = True
+            return
         if brief:
             # 安静模式: 成功不占行(由 tool_call 行尾补 ✓); 失败才另起一行带首行错误
             pending = getattr(self, "_pending", None)

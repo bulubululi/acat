@@ -19,6 +19,10 @@ DEFAULT_SUMMARY_INPUT_CHARS = 12000
 SUMMARY_MARK = "【更早对话摘要】"
 REMINDER_MARK = "【系统提醒】"
 _CJK_RE = re.compile(r"[\u4e00-\u9fff]")
+# 字符→token 的粗略系数（CJK 字符与其它字符分别计）；仅在服务端未返回
+# usage 时用于估算，可在 cfg 上用 approx_cjk_ratio / approx_other_chars_per_token 覆盖。
+DEFAULT_CJK_TOKENS_PER_CHAR = 0.9
+DEFAULT_OTHER_CHARS_PER_TOKEN = 3.5
 
 
 def _headers(cfg) -> dict:
@@ -43,12 +47,18 @@ def _message_text(m, include_tools=True) -> str:
     return "\n".join(parts)
 
 
-def _approx_tokens(text: str) -> int:
+def _approx_tokens(text: str, cfg=None) -> int:
     if not text:
         return 0
     cjk = len(_CJK_RE.findall(text))
     other = len(text) - cjk
-    return max(1, int(cjk * 0.9 + other / 3.5))
+    cjk_ratio = getattr(cfg, "approx_cjk_ratio", None)
+    if not isinstance(cjk_ratio, (int, float)) or cjk_ratio <= 0:
+        cjk_ratio = DEFAULT_CJK_TOKENS_PER_CHAR
+    other_ratio = getattr(cfg, "approx_other_chars_per_token", None)
+    if not isinstance(other_ratio, (int, float)) or other_ratio <= 0:
+        other_ratio = DEFAULT_OTHER_CHARS_PER_TOKEN
+    return max(1, int(cjk * cjk_ratio + other / other_ratio))
 
 
 def _format_usage(usage, context, elapsed=None) -> str:
@@ -107,8 +117,10 @@ def _probe_context(cfg) -> int:
             e.close()
         except Exception:
             pass
+        _log(cfg, f"上下文探测: /models 返回 HTTP {e.code}，无法得知上下文长度（可用 --context 手动指定）")
         return 0
-    except Exception:
+    except Exception as e:
+        _log(cfg, f"上下文探测失败: {type(e).__name__}: {e}（可用 --context 手动指定）")
         return 0
     items = data.get("data") if isinstance(data, dict) else None
     item = {}
@@ -132,6 +144,7 @@ def _probe_context(cfg) -> int:
     try:
         value = int(value)
     except (TypeError, ValueError):
+        _log(cfg, "上下文探测: /models 返回里没有可识别的上下文长度字段（可用 --context 手动指定）")
         return 0
     return max(0, value)
 
@@ -165,7 +178,7 @@ def _context_estimate(messages, cfg):
             start = sent_len + 1
             if start > len(messages):
                 return prompt + completion
-            extra = sum(_approx_tokens(_message_text(m)) for m in messages[start:])
+            extra = sum(_approx_tokens(_message_text(m), cfg) for m in messages[start:])
             return prompt + completion + extra
     cache = getattr(cfg, "_ctx_cache", None)
     if isinstance(cache, dict):
@@ -176,13 +189,13 @@ def _context_estimate(messages, cfg):
                 and all(messages[i] is prefix[i] for i in range(count))):
             total = int(cache.get("tokens", 0))
             for m in messages[count:]:
-                total += _approx_tokens(_message_text(m))
+                total += _approx_tokens(_message_text(m), cfg)
             cfg._ctx_cache = {
                 "count": len(messages), "tokens": total,
                 "prefix": tuple(messages),
             }
             return total
-    total = sum(_approx_tokens(_message_text(m)) for m in messages)
+    total = sum(_approx_tokens(_message_text(m), cfg) for m in messages)
     cfg._ctx_cache = {
         "count": len(messages), "tokens": total,
         "prefix": tuple(messages),
@@ -386,7 +399,7 @@ def _compact_history(messages, cfg, keep_turns: int):
         if not older:
             return False, None
     if summary_only:
-        current_tokens = sum(_approx_tokens(_message_text(m)) for m in older)
+        current_tokens = sum(_approx_tokens(_message_text(m), cfg) for m in older)
         ctx = getattr(cfg, "context", 0) or 0
         if ctx:
             # 摘要超过上下文 12% 才值得再压一次；压到 8% 以下后停止，避免每步重复调用模型
@@ -453,7 +466,12 @@ def _request_with_retry(cfg, attempt, state=None):
             last_err = f"HTTP {e.code}: {detail}"
             if e.code not in (408, 409, 425, 429) and e.code < 500:
                 break
-        except (urllib.error.URLError, TimeoutError, OSError, ValueError,
+        except ValueError as e:
+            last_err = f"{type(e).__name__}: {e}"
+            # JSON 截断可能由网络中断造成，可重试；其余 ValueError 多为参数/代码问题，重试无意义
+            if not isinstance(e, json.JSONDecodeError):
+                break
+        except (urllib.error.URLError, TimeoutError, OSError,
                 http.client.HTTPException) as e:
             last_err = f"{type(e).__name__}: {e}"
         except RuntimeError as e:

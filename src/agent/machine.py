@@ -3,8 +3,7 @@
 协议: rustacat.machine/1，定义结构化任务输入与机器可读输出。
 设计稿: /tmp/python-machine-design.md。
 
-本模块第一阶段只包含纯函数（解析/校验/格式化/协议信息），
-运行入口 run_machine 在下一阶段接线。
+本模块以纯函数为主（解析/校验/格式化/协议信息），运行入口为 run_machine。
 """
 from __future__ import annotations
 

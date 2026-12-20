@@ -182,3 +182,119 @@ memory.md 索引无需更新（acat 项目已有）。本地有未推送提交�
 - **git**：已提交 `7a5ca5c`（cli.py + CHANGELOG）
 - **memory.md**：acat 项目索引行已存在且路径有效，无需更新
 
+
+## 2026-12-20 17:29
+
+- /Users/user/tools/Agent/src/agent/skills/_cache.py
+- /Users/user/tools/Agent/src/agent/skills/web_search.py
+- src/agent/skills/web_read.py
+- src/agent/skills/web_search.py
+- CHANGELOG.md
+
+完成，已提交 `b8d4be5`。四项优化全部落地：
+
+1. **TTL 缓存**：新增 `_cache.py`，搜索/页面结果 15 分钟内复用（挂在 cfg 实例上，会话间不污染；实时查询缓存 2 分钟）。
+2. **截断落盘**：`web_read` 超长内容截断时全文写临时文件，返回路径供 `read_file` 取回。
+3. **JS 占位页检测**：正文 <2000 字符且含 "Loa
+
+
+## 2026-12-20 17:30
+
+- test_agent.py
+
+已修好并提交（`07c3c54`）：测试断言从旧白话文案换成文言版对应短语，该测试通过。全部工作完成，无遗留问题。
+
+
+## 2026-12-20 17:30
+
+- docs/usage.md
+
+记录完成：
+
+- **CHANGELOG**：已加 2026-12-20 17:25 条目（缓存、落盘、JS 检测、BOM）
+- **usage.md**：补充了结果缓存说明，已提交 `6d7356e`
+- **memory.md**：acat 条目已存在且路径有效，无需改动
+- 全部改动已 commit（`b8d4be5`、`07c3c54`、`6d7356e`）
+
+
+## 2026-12-20 17:36
+
+- /Users/user/tools/Agent/src/agent/prompts.py
+
+全部完成，验证通过：
+
+**已改（lessons.jsonl）**
+- 删 l_006（回答风格，与 profile 重复）、l_007（验证纪律，与系统提示重叠）
+- l_002/l_012 统一为"失败先查参数再重试，同参勿连试逾一"
+- l_003 测试数更新为 237 个/~70s
+
+**已改（系统提示词 prompts.py）**
+- "工具"段新增工具分工规则（read_file/gr
+
+
+## 2026-12-20 17:39
+
+- src/agent/tools.py
+
+完成。`shell_session` 的 `poll` 输出现在会显示命令和日志路径，格式如：
+
+```
+会话: sh1 · cd /Users/user/tools/Agent && python3 -m unittest test_agent -q
+状态: running · 已运行 45s
+日志: /private/tmp/acat_bg_logs/shell_xxx.log
+(新输出...
+
+
+## 2026-12-20 17:45
+
+- src/agent/cli.py
+- src/agent/ui.py
+
+改好了，237 个测试全过。现在 `shell_session` 成功时会直接在屏幕上显示返回内容（状态、命令、日志路径、输出），其他工具保持安静模式不变。
+
+改动两处：
+- `cli.py`：`tool_result` 调用传入工具名
+- `ui.py`：`shell_session` 成功时打印返回的前几行
+
+你再开个 acat 跑 `sleep 30 && echo done` + poll
+
+
+## 2026-12-20 21:02
+
+- src/agent/cli.py
+
+全套 237 个测试通过（102s）。
+
+## 已改内容（仅 `src/agent/cli.py`）
+
+1. **修崩溃（约 633 行，`run_turn` 串行工具结果处）**：调用 `note_tool_result` 时加了 `and fargs is not None`，与并行分支的写法一致。
+2. **防御性兜底（253 行 `note_tool_result` 开头）**：加了 `f
+
+
+## 2026-12-20 21:13
+
+- src/agent/tool_index.py
+- src/agent/machine.py
+- src/agent/cli.py
+- src/agent/session.py
+
+这 8 项都已改完，全套 237 个测试通过（耗时 106 秒）。
+
+### 拆分（第 1 条）
+
+- **`cli.py` 1577 → 887 行**，拆出两个新模块：
+  - `cli_args.py`（396 行）：`DEFAULT_*` 常量、models.json 与 profile 读写、`_parse_tool_arguments`、argparse 定义、`parse_args`
+
+
+
+## 2026-12-20 21:13 代码结构拆分与健壮性/性能小修
+
+- 拆分：cli.py 1577→887 行，新增 cli_args.py（参数与 profile）、cli_commands.py（斜杠命令与状态跟踪）；tools.py 1686→1153 行，新增 tools_fs.py（文件类工具）；原文件重新导出全部旧名字，导入路径不变。
+- 修复 run_turn 在工具参数非法 JSON（fargs=None）时 note_tool_result 崩溃；tracker 内部加 fargs 兜底。
+- llm.py：_approx_tokens 系数提为常量且可由 cfg 覆盖；_request_with_retry 的 ValueError（非 JSON 截断）不再重试；_probe_context 失败路径记日志。
+- tool_index.py：index_output 先查再删，避免每次空 DELETE。
+- session.py：_write_json_atomic 写后 flush+fsync。
+- tools_fs.py：_oob_error 同名文件提示注明“仅按文件名匹配”。
+- cli.py：web 作用域标志回写收进 _merge_parallel_state。
+- machine.py 更新过时注释。
+- 验证：ruff 未定义名检查通过；237 测试全过。
