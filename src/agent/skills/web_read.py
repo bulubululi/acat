@@ -275,9 +275,12 @@ def _github_to_raw(url: str) -> str:
 
 
 def _firecrawl_key(cfg) -> str:
-    key = (getattr(cfg, "firecrawl_api_key", "")
-           or os.environ.get("FIRECRAWL_API_KEY") or "").strip()
-    return key
+    # cfg 上有该字段时以它为准（main() 已把环境变量解析进去；"" 表示显式禁用）。
+    # 只有 cfg 缺少该字段时才回退读环境变量。
+    key = getattr(cfg, "firecrawl_api_key", None)
+    if key is None:
+        key = os.environ.get("FIRECRAWL_API_KEY", "")
+    return str(key or "").strip()
 
 
 def _firecrawl_read(url: str, limit: int, cfg) -> str | None:

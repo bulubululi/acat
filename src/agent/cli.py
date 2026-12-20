@@ -58,6 +58,7 @@ from .tools import (
 )
 from . import machine
 from .ui import Terminal, _input, _ui
+from .config import Config
 from .cli_args import (
     DEFAULT_COMPACT_RATIO,
     DEFAULT_CONTEXT,
@@ -792,7 +793,7 @@ def run_chat(cfg) -> None:
 
 def main(argv=None) -> int:
     ap = build_parser()
-    args = ap.parse_args(argv)
+    args = Config.from_namespace(ap.parse_args(argv))
     if args.protocol:
         print(machine.protocol_info_json())
         return 0

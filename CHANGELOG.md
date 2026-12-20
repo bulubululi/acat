@@ -298,3 +298,12 @@ memory.md 索引无需更新（acat 项目已有）。本地有未推送提交�
 - cli.py：web 作用域标志回写收进 _merge_parallel_state。
 - machine.py 更新过时注释。
 - 验证：ruff 未定义名检查通过；237 测试全过。
+
+
+## 2026-12-20 21:26 结构优化：拆 tools_shell、拆测试、Config dataclass
+
+- tools.py 1153→647 行，再有 shell 相关（run_shell/shell_session/危险命令拦截/后台会话）拆入 tools_shell.py（558 行），原文件重新导出全部名字。
+- 修复测试偶发失败真因：web_read._firecrawl_key 在 cfg.firecrawl_api_key="" 时仍回退读环境变量，导致测试泄漏真实 key 去请求 Firecrawl；改为仅当 cfg 缺少该字段时才读环境变量。全套测试 100s→53s。
+- test_agent.py 4960 行拆为 tests/ 下 7 个模块（test_files/test_profile/test_memory/test_skills/test_model/test_ui_cli/test_misc）+ tests/_support.py；test_agent.py 保留为兼容入口。
+- 新增 src/agent/config.py：Config dataclass 显式声明全部选项字段与运行状态字段及默认值；parse_args()/main() 返回 Config，支持动态属性。
+- 新增 2 个回归测试（Config dataclass、firecrawl key 不泄漏）。239 测试全过。

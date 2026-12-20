@@ -9,6 +9,7 @@ import ast
 import json
 import os
 
+from .config import Config
 from .llm import DEFAULT_KEEP_TURNS
 from .prompts import DEFAULT_TEMP_ROOT
 from .skills.vision import DEFAULT_VISION_MODEL, DEFAULT_VISION_URL
@@ -357,7 +358,7 @@ def _attach_ui(args):
 
 
 def parse_args(argv=None):
-    return _attach_ui(build_parser().parse_args(argv))
+    return _attach_ui(Config.from_namespace(build_parser().parse_args(argv)))
 
 
 def _resolve_vision_key(args) -> str:
