@@ -8,7 +8,7 @@ import os
 import tempfile
 import time
 
-from . import tool_index
+from . import snapshots, tool_index
 
 MAX_BATCH_EDITS = 50
 
@@ -448,6 +448,7 @@ def _write_file(a: dict, cfg) -> str:
         error = _file_state_error(cfg, p, rel, "覆盖")
         if error:
             return error
+    snap_note = snapshots.save(cfg, p, rel, "write_file")
     try:
         parent = os.path.dirname(p)
         if parent:
@@ -457,7 +458,7 @@ def _write_file(a: dict, cfg) -> str:
         return f"写入失败: {e}"
     _clear_edit_history(cfg, p)
     _remember_file_state(cfg, p)
-    return f"已写入 {rel} ({len(content)} 字符)"
+    return f"已写入 {rel} ({len(content)} 字符){snap_note}"
 
 
 def _edit_items(a: dict):
@@ -569,6 +570,7 @@ def _edit_file(a: dict, cfg) -> str:
                     f"本次未修改: {rel}（无需重复同一编辑）")
         return f"已应用过: 全部 {len(items)} 个编辑本会话已成功执行过，本次未修改: {rel}"
 
+    snap_note = snapshots.save(cfg, p, rel, "edit_file")
     try:
         _atomic_write(p, updated)
     except (OSError, UnicodeError) as e:
@@ -577,8 +579,8 @@ def _edit_file(a: dict, cfg) -> str:
         _remember_edit(cfg, key)
     _remember_file_state(cfg, p)
     if len(items) == 1:
-        return f"已替换 {applied_total} 处: {rel}"
-    message = f"已应用 {applied_edits} 个编辑（共替换 {applied_total} 处）: {rel}"
+        return f"已替换 {applied_total} 处: {rel}{snap_note}"
+    message = f"已应用 {applied_edits} 个编辑（共替换 {applied_total} 处）: {rel}{snap_note}"
     if skipped:
         message += f"，跳过 {skipped} 个已应用编辑"
     return message

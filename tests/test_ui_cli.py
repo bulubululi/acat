@@ -706,7 +706,7 @@ class UiAndCliTests(AgentTestCase):
         self.assertIsNone(inp._rl_completer("abc", 0))
         self.assertEqual(_ui.COMMANDS[:2], ["/new", "/n"])
         self.assertNotIn("/profile", _ui.COMMANDS)
-        self.assertNotIn("/undo", _ui.COMMANDS)
+        self.assertIn("/undo", _ui.COMMANDS)
 
     def test_ui_help_status_startup(self):
         cfg = self.cfg()
@@ -1148,3 +1148,123 @@ class UiAndCliTests(AgentTestCase):
             self.assertEqual(_wr._firecrawl_key(cfg), "")
             cfg.firecrawl_api_key = "cfg-key"
             self.assertEqual(_wr._firecrawl_key(cfg), "cfg-key")
+
+    def test_interjector_reads_lines_without_blocking(self):
+        from agent.interject import Interjector
+        r, w = os.pipe()
+
+        class FakeStdin:
+            def isatty(self):
+                return True
+
+            def fileno(self):
+                return r
+
+        interj = Interjector(FakeStdin())
+        try:
+            self.assertTrue(interj.supported())
+            interj.start()
+            os.write(w, b"first\nsec")
+            deadline = time.monotonic() + 2
+            got = []
+            while time.monotonic() < deadline:
+                got = interj.take()
+                if got:
+                    break
+                time.sleep(0.02)
+            self.assertEqual(got, ["first"])
+            os.write(w, b"ond\n\n  \n")
+            deadline = time.monotonic() + 2
+            got = []
+            while time.monotonic() < deadline:
+                got = interj.take()
+                if got:
+                    break
+                time.sleep(0.02)
+            # 跨两次读取拼出 second；空行与纯空白行被忽略
+            self.assertEqual(got, ["second"])
+        finally:
+            interj.stop()
+            os.close(w)
+            os.close(r)
+
+    def test_interjector_disabled_when_not_tty(self):
+        from agent.interject import Interjector
+        interj = Interjector(io.StringIO("x\n"))
+        self.assertFalse(interj.supported())
+        interj.start()
+        self.assertIsNone(interj._thread)
+        self.assertEqual(interj.take(), [])
+
+    def test_run_turn_drains_interjection_between_steps(self):
+        import unittest.mock as mock
+        from agent.interject import Interjector
+        cfg = self.cfg()
+        cfg.max_steps = 3
+        interj = Interjector()
+        cfg._interjector = interj
+        messages = [{"role": "system", "content": "s"},
+                    {"role": "user", "content": "做点事"}]
+        seen = []
+
+        def fake_chat(messages, cfg, **kw):
+            seen.append([m.get("content") for m in messages
+                         if m.get("role") == "user"])
+            if len(seen) == 1:
+                interj._queue.put("顺便加一个测试")
+                return {"content": "", "tool_calls": [{
+                    "id": "c1", "type": "function",
+                    "function": {"name": "list_dir",
+                                 "arguments": "{\"path\": \".\"}"}}],
+                    "_finish_reason": "tool_calls", "_streamed": False}
+            return {"content": "好的", "_finish_reason": "stop",
+                    "_streamed": False}
+
+        with mock.patch.object(_cli, "chat", side_effect=fake_chat), \
+                captured() as (out, err):
+            ok = _cli.run_turn(messages, cfg)
+        self.assertTrue(ok)
+        self.assertEqual(len(seen), 2)
+        self.assertNotIn("顺便加一个测试", seen[0])
+        self.assertIn("顺便加一个测试", seen[1])
+        self.assertIn("已注入插话", out.getvalue() + err.getvalue())
+        user_msgs = [m["content"] for m in messages
+                     if m.get("role") == "user"]
+        self.assertIn("顺便加一个测试", user_msgs)
+
+    def test_run_turn_wrapper_continues_after_interjection(self):
+        import unittest.mock as mock
+
+        class FakeInterj:
+            def __init__(self):
+                self.rounds = 0
+
+            def start(self):
+                pass
+
+            def stop(self):
+                pass
+
+            def take(self):
+                self.rounds += 1
+                return ["结束时补一句"] if self.rounds == 1 else []
+
+        cfg = self.cfg()
+        messages = [{"role": "user", "content": "开始"}]
+        calls = []
+
+        def fake_turn(messages, cfg):
+            calls.append(len(messages))
+            messages.append({"role": "assistant", "content": "半截"})
+            return True
+
+        with mock.patch.object(_cli, "Interjector", FakeInterj), \
+                mock.patch.object(_cli, "run_turn", side_effect=fake_turn), \
+                captured():
+            ok = _cli._run_turn_with_interject(messages, cfg)
+        self.assertTrue(ok)
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(
+            [m["content"] for m in messages if m["role"] == "user"],
+            ["开始", "结束时补一句"])
+        self.assertIsNone(getattr(cfg, "_interjector", None))

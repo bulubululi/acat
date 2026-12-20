@@ -79,6 +79,7 @@ COMMAND_HELP = [
     ("/skills", "用户技能库；/skills delete <name> 删除"),
     ("/compact", "把较早历史压缩成摘要（保留最近轮次）"),
     ("/save", "把当前会话手动保存到 ~/.Agent/sessions/"),
+    ("/undo", "撤销最近一次文件修改（write_file/edit_file 自动快照）；/undo N 撤 N 次"),
     ("/resume", "继续最近一次自动保存的会话"),
     ("/load", "列出已保存会话（含自动）；/load <序号或文件名> 加载"),
     ("/help", "显示本帮助（也可以直接输入 ?）"),
@@ -370,6 +371,8 @@ class Terminal:
                          "Alt+Enter 或 Ctrl+J 换行。", self.DIM))
         print(self.paint("  Ctrl+C：一次取消当前输入/当前轮，短时间内连按两次退出。",
                          self.DIM))
+        print(self.paint("  任务执行中直接输入文字回车可插话（当前步骤结束后生效）。",
+                         self.DIM))
         print()
 
     def _help_table(self):
@@ -387,7 +390,8 @@ class Terminal:
         tips = ("支持多行粘贴（粘贴后按 Enter 提交）与行尾 \\ 续写；"
                 "Tab 补全命令/路径；Ctrl+R 搜索历史；"
                 "Alt+Enter 或 Ctrl+J 换行\n"
-                "Ctrl+C：一次取消当前输入/当前轮，短时间内连按两次退出。")
+                "Ctrl+C：一次取消当前输入/当前轮，短时间内连按两次退出。\n"
+                "任务执行中直接输入文字回车可插话（当前步骤结束后生效）。")
         table.add_row("", "")
         for line in tips.split("\n"):
             table.add_row("", f"[dim]{line}[/dim]")
@@ -922,6 +926,16 @@ class Terminal:
 
     def transient_end(self) -> None:
         self.reasoning_end()
+
+    def interject(self, text):
+        """任务执行中收到的插话已追加为用户消息，在步骤间隙提示一下。"""
+        text = " ".join((text or "").split())
+        prefix = "📝 已注入插话"
+        limit = max(20, self._term_width() - len(prefix) - 6)
+        line = f"{prefix}: {self._clip_width(text, limit)}"
+        lead = "" if self._at_line_start else "\n"
+        print(f"{lead}{self.paint(line, self.YELLOW)}", flush=True)
+        self._at_line_start = False
 
     def warn(self, text):
         print(self.paint(text, self.YELLOW), flush=True)

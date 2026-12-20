@@ -357,3 +357,12 @@ memory.md 索引无需更新（acat 项目已有）。本地有未推送提交�
 - ui.py：提示符目录名为 Agent 时显示为 `Acat ❯`；上下文剩余不足 50% 时提示符色块背景变深红（48;5;88），恢复后回深青。
 - ui.py + llm.py：底栏改为 `tokens: 总数 | 速度（缓存 %） | 上下文 剩余% | 模型 | 目录`；`_usage_bar_line` 按终端宽度从右往左省略（目录→模型→速度/缓存段），保留 tokens 与上下文百分比；提示符变红改成解析 `上下文 xx%`。
 - 测试：tests.test_model / tests.test_ui_cli 共 117 个通过。
+
+## 2026-12-21 00:03 自动快照 /undo 与插话
+
+- 新增 `src/agent/snapshots.py`：`write_file`/`edit_file` 落盘前把目标文件原始内容（新建文件记「原本不存在」）存到 `<temp_root>/acat_snapshots/<项目名>-<sha1前8位>/NNNNNN.json + .bak`；按项目根目录隔离、重启可撤销，每项目保留最近 200 个；恢复用原子写，只允许恢复当前项目根目录内文件。
+- `tools_fs.py`：`_write_file`/`_edit_file` 写前调用 `snapshots.save()`；快照失败时结果附说明。`run_shell` 改的文件不在快照内。
+- `cli.py`：新增 `/undo`（撤销最近一次）与 `/undo N`（撤 N 次），逐条打印恢复结果；`ui.py` `/help` 加 `/undo`。
+- `prompts.py`：`# 工具` 段末尾加一句，文件改错/不满意/Ctrl+C 中断后提示用户输入 `/undo`（或 `/undo N`）恢复（`run_shell` 的改动不在快照内）。
+- 新增 `src/agent/interject.py` + `cli.py`：任务执行期间后台线程按行读终端输入（select+os.read，非 TTY 自动停用）；`run_turn` 每步开头 `_drain_interjections()` 把插话作为 user 消息注入，`_run_turn_with_interject()` 在本轮结束后若还有插话则自动续跑下一轮；`ui.interject()` 显示「📝 已注入插话」，`/help` 增加提示。正在流式输出的那一步仍用 Ctrl+C 打断。
+- 测试：`tests/test_files.py` 加快照/撤销 2 例；`tests/test_ui_cli.py` 加插话 4 例、改 `/undo` 断言；全套 250 个通过，ruff 无告警；伪终端实测 `/undo` 与插话均生效。

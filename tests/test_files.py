@@ -337,6 +337,62 @@ class FileToolTests(AgentTestCase):
         with open(os.path.join(self.root, "gbk.dat"), "rb") as f:
             self.assertEqual(f.read(), raw)
 
+    def test_snapshot_undo_write_and_edit(self):
+        from agent import snapshots
+        cfg = self.cfg()
+        # 新建文件后撤销 → 文件被删除
+        out = agent.execute("write_file", {"path": "s.txt", "content": "v1"}, cfg)
+        self.assertIn("已写入", out)
+        msgs = snapshots.undo(cfg, 1)
+        self.assertIn("已删除新建文件", msgs[0])
+        self.assertFalse(os.path.exists(os.path.join(self.root, "s.txt")))
+
+        # 覆写后撤销 → 内容恢复为旧值
+        with open(os.path.join(self.root, "s.txt"), "w", encoding="utf-8") as f:
+            f.write("old")
+        agent.execute("read_file", {"path": "s.txt"}, cfg)
+        agent.execute("write_file", {"path": "s.txt", "content": "new"}, cfg)
+        with open(os.path.join(self.root, "s.txt"), encoding="utf-8") as f:
+            self.assertEqual(f.read(), "new")
+        msgs = snapshots.undo(cfg, 1)
+        self.assertIn("已恢复", msgs[0])
+        with open(os.path.join(self.root, "s.txt"), encoding="utf-8") as f:
+            self.assertEqual(f.read(), "old")
+
+        # edit_file 也走快照，连续撤销多次
+        agent.execute("read_file", {"path": "s.txt"}, cfg)
+        agent.execute("edit_file", {"path": "s.txt", "old_string": "old",
+                                     "new_string": "mid"}, cfg)
+        agent.execute("read_file", {"path": "s.txt"}, cfg)
+        agent.execute("edit_file", {"path": "s.txt", "old_string": "mid",
+                                     "new_string": "last"}, cfg)
+        with open(os.path.join(self.root, "s.txt"), encoding="utf-8") as f:
+            self.assertEqual(f.read(), "last")
+        msgs = snapshots.undo(cfg, 2)
+        self.assertEqual(len(msgs), 2)
+        with open(os.path.join(self.root, "s.txt"), encoding="utf-8") as f:
+            self.assertEqual(f.read(), "old")
+
+    def test_snapshot_undo_empty_and_path_guard(self):
+        from agent import snapshots
+        cfg = self.cfg()
+        self.assertIn("没有可撤销", snapshots.undo(cfg, 1)[0])
+        # 伪造一条项目外路径的快照，撤销时应拒绝
+        directory = snapshots._project_dir(cfg)
+        os.makedirs(directory, exist_ok=True)
+        outside = os.path.join(self.tmp, "outside.txt")
+        with open(outside, "w", encoding="utf-8") as f:
+            f.write("x")
+        meta = {"seq": 1, "path": outside, "rel": "../outside.txt",
+                "existed": True, "tool": "write_file", "time": "t"}
+        with open(os.path.join(directory, "000001.json"), "w",
+                  encoding="utf-8") as f:
+            json.dump(meta, f)
+        msgs = snapshots.undo(cfg, 1)
+        self.assertIn("跳过", msgs[0])
+        with open(outside, encoding="utf-8") as f:
+            self.assertEqual(f.read(), "x")
+
     def test_write_is_atomic_and_preserves_mode(self):
         cfg = self.cfg()
         target = os.path.join(self.root, "script.sh")

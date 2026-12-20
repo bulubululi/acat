@@ -56,7 +56,8 @@ from .tools import (
     reset_conversation_state,
     reset_tool_guard,
 )
-from . import machine
+from . import machine, snapshots
+from .interject import Interjector
 from .ui import Terminal, _input, _ui
 from .config import Config
 from .cli_args import (
@@ -234,6 +235,44 @@ def _run_multi_read_calls(calls, messages, cfg, ui, step, brief):
                          "content": result})
 
 
+def _drain_interjections(messages, cfg, ui) -> int:
+    """把任务执行期间用户输入的插话追加为新的用户消息，返回条数。"""
+    interjector = getattr(cfg, "_interjector", None)
+    if interjector is None:
+        return 0
+    texts = interjector.take()
+    for text in texts:
+        messages.append({"role": "user", "content": text})
+        ui.interject(text)
+    return len(texts)
+
+
+def _run_turn_with_interject(messages, cfg) -> bool:
+    """跑一轮任务；执行中收到的插话在步骤间隙/本轮结束后追加并继续。"""
+    ui = _ui(cfg)
+    interj = Interjector()
+    cfg._interjector = interj
+    try:
+        while True:
+            interj.start()
+            try:
+                ok = run_turn(messages, cfg)
+            finally:
+                interj.stop()
+            extra = interj.take()
+            if not extra:
+                return ok
+            for text in extra:
+                messages.append({"role": "user", "content": text})
+                ui.interject(text)
+            _autosave(cfg)
+            if not ok:
+                # 本轮失败/达到最大步数时不再自动续跑，用户消息留在上下文中
+                return ok
+    finally:
+        cfg._interjector = None
+
+
 def run_turn(messages, cfg) -> bool:
     ui = _ui(cfg)
     reset_tool_guard(cfg)
@@ -248,6 +287,8 @@ def run_turn(messages, cfg) -> bool:
     compact_failed = False
     silent_steps = 0
     for step in range(1, cfg.max_steps + 1):
+        if _drain_interjections(messages, cfg, ui):
+            _autosave(cfg)
         if not compact_failed and _needs_compaction(messages, cfg):
             ok, info = _compact_history(messages, cfg,
                                         getattr(cfg, "keep_turns", DEFAULT_KEEP_TURNS))
@@ -681,6 +722,18 @@ def run_chat(cfg) -> None:
             name = _save_session(cfg, messages)
             ui.warn(f"已保存会话: {_session_path(name)}")
             continue
+        if text == "/undo" or text.startswith("/undo "):
+            arg = text[len("/undo"):].strip()
+            try:
+                count = int(arg) if arg else 1
+            except ValueError:
+                count = 0
+            if count <= 0:
+                print(ui.paint("用法: /undo 或 /undo <次数>", ui.DIM))
+                continue
+            for line in snapshots.undo(cfg, count):
+                ui.log(line)
+            continue
         if text == "/resume":
             sessions = _list_auto_sessions()
             if not sessions:
@@ -794,7 +847,7 @@ def run_chat(cfg) -> None:
         session["started"] = True
         _persist_session()
         try:
-            run_turn(messages, cfg)
+            _run_turn_with_interject(messages, cfg)
         except KeyboardInterrupt:
             # 保留用户消息，删掉助手的半截回复，并补一条中断标记，
             # 让模型下一轮知道上下文断在哪里。
@@ -902,7 +955,7 @@ def main(argv=None) -> int:
     messages = [{"role": "system", "content": system_content(args)},
                 {"role": "user", "content": args.task}]
     _append_turn_context(messages, args)
-    return 0 if run_turn(messages, args) else 1
+    return 0 if _run_turn_with_interject(messages, args) else 1
 
 
 if __name__ == "__main__":
