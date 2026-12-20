@@ -307,3 +307,15 @@ memory.md 索引无需更新（acat 项目已有）。本地有未推送提交�
 - test_agent.py 4960 行拆为 tests/ 下 7 个模块（test_files/test_profile/test_memory/test_skills/test_model/test_ui_cli/test_misc）+ tests/_support.py；test_agent.py 保留为兼容入口。
 - 新增 src/agent/config.py：Config dataclass 显式声明全部选项字段与运行状态字段及默认值；parse_args()/main() 返回 Config，支持动态属性。
 - 新增 2 个回归测试（Config dataclass、firecrawl key 不泄漏）。239 测试全过。
+
+## 2026-12-20 21:27
+
+- src/agent/config.py
+- src/agent/cli_args.py
+- src/agent/cli.py
+
+三项都做完了，全套 **239 个测试通过（53 秒）**，已提交 `a7e3f6d`。
+
+### 1. `tools.py` 再拆分
+- `tools.py` 从 1153 行减到 **647 行**，shell 相关代码（`run_shell`、`shell_session`、危险命令拦截、后台会话管理）已拆入 `tools_shell.py`（558 行），与 `tools_fs.py` 对
+
