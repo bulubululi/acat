@@ -20,6 +20,29 @@ except ImportError:
     _HAS_RICH = False
 
 
+def _register_plain_style() -> None:
+    """注册一个无语法高亮的 pygments 主题（浅灰底 + 统一深灰字），
+    供 rich 代码块使用。"""
+    try:
+        from pygments.style import Style
+        from pygments.token import Token
+        import pygments.styles as _pyg_styles
+    except ImportError:
+        return
+
+    class PlainStyle(Style):
+        background_color = "#f0f0f0"
+        default_style = "#333333"
+        styles = {Token: "#333333"}
+
+    globals()["PlainStyle"] = PlainStyle
+    _pyg_styles._STYLE_NAME_TO_MODULE_MAP["acat-plain"] = (
+        __name__, "PlainStyle")
+
+
+_register_plain_style()
+
+
 def inline_markdown(term, text: str, base=()) -> str:
     pieces = []
     for token in re.split(r"(`[^`\n]+`)", text):
@@ -85,15 +108,33 @@ def rich_markdown(term, text: str) -> str:
     if term.color:
         kwargs["force_terminal"] = True
         kwargs["color_system"] = "truecolor" if term.truecolor else "standard"
-        # 浅色终端适配: 行内代码用浅灰底深字, 不再是大面积深色反色块
+        # 全部渲染文字只加粗、不染色（沿用终端默认前景）；
+        # 代码块保持浅灰底深灰字。
         kwargs["theme"] = _RichTheme({
-            "markdown.code": "bold #9a3d00 on #ececec",
-            "markdown.code_block": "#444444 on #f5f5f0",
+            "markdown.code": "#333333 on #e6e6e6",
+            "markdown.code_block": "#333333 on #f0f0f0",
+            "markdown.h1": "bold",
+            "markdown.h2": "bold",
+            "markdown.h3": "bold",
+            "markdown.h4": "bold",
+            "markdown.h5": "bold",
+            "markdown.h6": "bold",
+            "markdown.item.bullet": "bold",
+            "markdown.item.number": "bold",
+            "markdown.link": "bold underline",
+            "markdown.link_url": "bold underline",
+            "markdown.block_quote": "bold",
+            "markdown.hr": "",
+            "markdown.table.border": "bold",
+            "markdown.table.header": "bold",
+            "markdown.kbd": "bold",
+            "markdown.em": "italic",
+            "markdown.strong": "bold",
         })
     else:
         kwargs["force_terminal"] = False
     console = _RichConsole(**kwargs)
-    console.print(_RichMarkdown(text, code_theme="ansi_light"), end="")
+    console.print(_RichMarkdown(text, code_theme="acat-plain"), end="")
     return buf.getvalue().rstrip("\n")
 
 

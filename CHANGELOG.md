@@ -343,3 +343,10 @@ memory.md 索引无需更新（acat 项目已有）。本地有未推送提交�
 - ui.py：输入框/底栏样式保留 git HEAD 实现（prompt_continuation、bottom-toolbar 浅灰配色）。
 - token 用量：底栏常驻单行显示不变；/status 新增「上次用量」3 行展示（llm._format_usage_lines：用量/缓存/上下文），cfg 新增 _last_elapsed。
 - 测试：243 全过。
+
+
+## 2026-12-20 23:36 终端配色统一
+
+- ui.py：输入区去掉语法高亮（删 PygmentsLexer/MarkdownLexer 导入），输入框恢复默认样式；底栏改用深青配色，并按 truecolor/256 色分别给样式并显式指定 color_depth（避免十六进制被近似成灰）。
+- markdown.py：代码块自注册无高亮主题 `acat-plain`（#f0f0f0 浅灰底、#333333 统一深灰字），行内代码 #e6e6e6 底深灰字；其余 Markdown 渲染（标题、加粗、斜体、列表符号、链接、引用、分隔线、表格、kbd）统一只加粗/斜体/下划线，不再染色。
+- 测试：tests.test_ui_cli 59 个通过。

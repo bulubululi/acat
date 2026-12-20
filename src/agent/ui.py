@@ -40,6 +40,7 @@ try:
     from prompt_toolkit.formatted_text import ANSI as _PTANSI
     from prompt_toolkit.history import FileHistory
     from prompt_toolkit.key_binding import KeyBindings
+    from prompt_toolkit.output import ColorDepth as _PTColorDepth
     from prompt_toolkit.styles import Style
     _HAS_PT = True
 except ImportError:
@@ -48,16 +49,7 @@ except ImportError:
     Completer = object
     Completion = None
     PromptSession = None
-
-try:
-    from prompt_toolkit.lexers import PygmentsLexer
-    try:
-        from pygments.lexers import MarkdownLexer
-    except ImportError:
-        from pygments.lexers.markdown import MarkdownLexer
-except ImportError:
-    PygmentsLexer = None
-    MarkdownLexer = None
+    _PTColorDepth = None
 
 try:
     from rich.console import Console as _RichConsole
@@ -1073,21 +1065,25 @@ class _Input:
                 def _newline(event):
                     event.current_buffer.insert_text("\n")
 
-                lexer = None
-                if PygmentsLexer is not None and MarkdownLexer is not None:
-                    lexer = PygmentsLexer(MarkdownLexer)
+                ui = getattr(self.cfg, "ui", None)
+                ui = getattr(self.cfg, "ui", None)
+                use_truecolor = bool(ui is not None and getattr(ui, "truecolor", False))
+                toolbar_style = ("bg:#12333d #8fb4bc" if use_truecolor
+                                 else "bg:#005f87 #d0d0d0")
                 self.pt = PromptSession(
                     history=FileHistory(HISTORY_FILE),
                     auto_suggest=AutoSuggestFromHistory(),
                     completer=completer,
                     complete_while_typing=False,
-                    lexer=lexer,
                     key_bindings=kb,
                     multiline=True,
                     prompt_continuation="  …> ",
                     bottom_toolbar=self._toolbar,
+                    color_depth=(_PTColorDepth.DEPTH_24_BIT if use_truecolor
+                                 else _PTColorDepth.DEPTH_8_BIT)
+                    if _PTColorDepth is not None else None,
                     style=Style.from_dict({
-                        "bottom-toolbar": "bg:#e8e8e8 #666666",
+                        "bottom-toolbar": toolbar_style,
                     }),
                 )
                 return
