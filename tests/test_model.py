@@ -607,10 +607,16 @@ class ModelTests(AgentTestCase):
                     {"role": "user", "content": "x"}]
         with captured() as (out, err):
             self.assertTrue(agent.run_turn(messages, cfg))
-        text = err.getvalue()
+        # 回答后照旧打印 token 统计；/status 里也分 3 行展示
+        self.assertIn("tokens: in 1,234 + out 56 = 1,290", err.getvalue())
+        cfg.ui.rich = False
+        with captured() as (out, err):
+            cfg.ui.status(cfg)
+        text = out.getvalue()
         self.assertIn("tokens: in 1,234 + out 56 = 1,290", text)
-        self.assertIn("缓存 1,000", text)
+        self.assertIn("缓存 1,000 / 81.0%", text)
         self.assertIn("上下文 100,000", text)
+        self.assertIn("上次用量", text)
 
     def test_streaming_text(self):
         srv = self.server(sse_text("流式回答", usage_obj=make_usage(10, 4)))
@@ -907,6 +913,16 @@ class ModelTests(AgentTestCase):
         self.assertIn("剩 8,710", text)
         self.assertNotIn("上下文", agent._format_usage(make_usage(1, 1), 0))
         self.assertEqual(agent._format_usage(None, 1000), "")
+
+    def test_format_usage_lines(self):
+        lines = agent._format_usage_lines(
+            make_usage(1234, 56, 1000), 10000)
+        self.assertEqual(len(lines), 3)
+        self.assertIn("tokens: in 1,234 + out 56 = 1,290", lines[0])
+        self.assertIn("缓存 1,000 / 81.0%", lines[1])
+        self.assertIn("上下文 10,000, 剩 8,710", lines[2])
+        self.assertEqual(len(agent._format_usage_lines(make_usage(1, 1), 0)), 1)
+        self.assertEqual(agent._format_usage_lines(None, 1000), [])
 
     def test_approx_tokens(self):
         self.assertEqual(agent._approx_tokens(""), 0)

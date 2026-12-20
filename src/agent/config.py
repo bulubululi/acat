@@ -93,6 +93,7 @@ class Config:
     _edit_history: Any = None
     _last_read_path: Any = None
     _last_usage: Any = None
+    _last_elapsed: Any = None
     _last_sent_len: Any = None
     _ctx_cache: Any = None
     _lesson_tracker: Any = None

@@ -124,6 +124,9 @@ class Terminal:
     # 24-bit 色（COLORTERM=truecolor 时替换基本色）
     TRUE_YELLOW = "\033[38;2;215;186;70m"
     TRUE_CYAN = "\033[38;2;86;182;194m"
+    TRUE_GREEN = "\033[38;2;126;200;126m"
+    TRUE_RED = "\033[38;2;224;108;117m"
+    TRUE_DIM = "\033[38;2;145;145;145m"
     FRAMES = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
 
     def __init__(self, no_color: bool = False, no_spinner: bool = False):
@@ -146,6 +149,7 @@ class Terminal:
         self._current_spinner = None
         self.status_bar = False
         self.usage_text = ""
+        self._rule_last = False  # 刚打印过隔线，避免和输入框上隔线重叠
         self._install_resize_hook()
         self._install_exit_hooks()
 
@@ -235,7 +239,10 @@ class Terminal:
         if self.truecolor:
             codes = tuple(
                 self.TRUE_YELLOW if c == self.YELLOW else
-                self.TRUE_CYAN if c == self.CYAN else c
+                self.TRUE_CYAN if c == self.CYAN else
+                self.TRUE_GREEN if c == self.GREEN else
+                self.TRUE_RED if c == self.RED else
+                self.TRUE_DIM if c == self.DIM else c
                 for c in codes)
         if not self.color or not codes:
             return text
@@ -247,8 +254,20 @@ class Terminal:
     def answer_rule(self) -> str:
         """回答区上下分隔线，便于和工具行区分。"""
         columns, _ = self._term_size()
-        width = max(20, min(columns, 80))
+        width = max(20, columns - 2)
         return "─" * width
+
+    def print_rule(self):
+        """打一条隔线（颜色同启动面板边框），并记录上一条输出是隔线。"""
+        print(self.paint(self.answer_rule(), self.CYAN), flush=True)
+        self._rule_last = True
+
+    def take_prompt_separator(self):
+        """输入框上隔线；若上一行已是隔线则省略，避免两条叠在一起。"""
+        if self._rule_last:
+            self._rule_last = False
+            return ""
+        return self.prompt_separator()
 
     def markdown(self, text: str) -> str:
         """Markdown 渲染：有 rich 时用 rich（代码高亮/表格），否则手写降级。"""
@@ -289,10 +308,12 @@ class Terminal:
         from rich.console import Console as _Console
         from rich.panel import Panel as _Panel
         from rich.text import Text as _Text
+        value_cols = max(10, self._term_width() - 12)
         body = _Text()
         for i, (name, value) in enumerate(rows):
             body.append(f"{name.ljust(4)}  ", style="dim")
-            body.append(value + ("\n" if i < len(rows) - 1 else ""))
+            body.append(self._clip_width(value, value_cols)
+                        + ("\n" if i < len(rows) - 1 else ""))
         buf = io.StringIO()
         _Console(file=buf, width=max(20, self._term_size()[0]),
                 legacy_windows=False,
@@ -317,10 +338,16 @@ class Terminal:
         if not self.color:
             return ""
         columns, _ = self._term_size()
-        width = max(20, min(columns, 80))
-        return self.paint("─" * width, self.DIM) + "\n"
+        width = max(20, columns - 2)
+        return self.paint("─" * width, self.CYAN) + "\n"
 
     def help(self):
+        if self.rich_enabled():
+            try:
+                self._help_table()
+                return
+            except Exception:
+                pass
         print()
         print(self.paint("可用命令", self.BOLD))
         width = max(len(cmd) for cmd, _ in COMMAND_HELP)
@@ -334,6 +361,38 @@ class Terminal:
                          "Alt+Enter 或 Ctrl+J 换行。", self.DIM))
         print(self.paint("  Ctrl+C：一次取消当前输入/当前轮，短时间内连按两次退出。",
                          self.DIM))
+        print()
+
+    def _help_table(self):
+        from rich.console import Console as _Console
+        from rich.panel import Panel as _Panel
+        from rich.table import Table as _Table
+        table = _Table(show_header=False, box=None, padding=(0, 2),
+                       expand=True)
+        table.add_column(style="bold cyan", no_wrap=True)
+        table.add_column(overflow="fold")
+        for cmd, desc in COMMAND_HELP:
+            if cmd == "/cd":
+                desc += "\n[dim]直接输入绝对目录路径也会切换根目录。[/dim]"
+            table.add_row(cmd, desc)
+        tips = ("支持多行粘贴（粘贴后按 Enter 提交）与行尾 \\ 续写；"
+                "Tab 补全命令/路径；Ctrl+R 搜索历史；"
+                "Alt+Enter 或 Ctrl+J 换行\n"
+                "Ctrl+C：一次取消当前输入/当前轮，短时间内连按两次退出。")
+        table.add_row("", "")
+        for line in tips.split("\n"):
+            table.add_row("", f"[dim]{line}[/dim]")
+        panel_width = min(78, max(30, self._term_size()[0] - 4))
+        buf = io.StringIO()
+        _Console(file=buf, width=max(20, self._term_size()[0]),
+                 legacy_windows=False,
+                 color_system="truecolor" if self.truecolor else "standard",
+                 force_terminal=self.color, no_color=not self.color).print(
+            _Panel(table, title="[bold]可用命令[/bold]",
+                   border_style="cyan", expand=False, width=panel_width,
+                   padding=(1, 2)), end="")
+        print()
+        print(buf.getvalue().rstrip("\n"))
         print()
 
     def _config_rows(self, cfg):
@@ -394,6 +453,7 @@ class Terminal:
         if self.rich_enabled():
             try:
                 self._status_table(rows)
+                self._status_usage(cfg)
                 return
             except Exception:
                 pass
@@ -402,6 +462,38 @@ class Terminal:
         width = max(len(k) for k, _ in rows)
         for k, v in rows:
             print(f"  {self.paint(k.ljust(width), self.DIM)}  {v}")
+        self._status_usage(cfg, plain=True)
+        print()
+
+    def _status_usage(self, cfg, plain=False):
+        """上一次请求的 token 用量，分最多 3 行显示（用量 / 缓存 / 上下文）。"""
+        from .llm import _format_usage_lines
+        lines = _format_usage_lines(
+            getattr(cfg, "_last_usage", None),
+            getattr(cfg, "context", 0) or 0,
+            getattr(cfg, "_last_elapsed", None))
+        if not lines:
+            return
+        if plain:
+            print()
+            print(self.paint("上次用量", self.BOLD))
+            for line in lines:
+                print(f"  {self.paint(line, self.DIM)}")
+            return
+        from rich.console import Console as _Console
+        from rich.table import Table as _Table
+        table = _Table(show_header=False, box=None, padding=(0, 2),
+                       title="[bold]上次用量[/bold]", title_justify="left")
+        table.add_column(style="dim", no_wrap=True)
+        for line in lines:
+            table.add_row(line)
+        buf = io.StringIO()
+        _Console(file=buf, width=max(20, self._term_size()[0]),
+                 legacy_windows=False,
+                 color_system="truecolor" if self.truecolor else "standard",
+                 force_terminal=self.color, no_color=not self.color).print(
+            table, end="")
+        print(buf.getvalue().rstrip("\n"))
         print()
 
     def _status_table(self, rows):
@@ -518,8 +610,8 @@ class Terminal:
                 step_text, arrow, name_text, args_text = pending
                 if not is_err:
                     print(f"{lead}{step_text} {arrow} {name_text} {args_text} "
-                          f"{self.paint('✓', self.GREEN)}\n".rstrip() + "",
-                          end="\n", flush=True)
+                          f"{self.paint('✓', self.GREEN)}",
+                          flush=True)
                     log_line = self._result_log_path(text)
                     if log_line:
                         print(self.paint(f"     --> log:  {log_line}", self.DIM),
@@ -633,8 +725,7 @@ class Terminal:
         self._at_line_start = False
 
     def answer(self, step, content, show_header=True, elapsed=None):
-        print()
-        print(self.paint(self.answer_rule(), self.DIM))
+        self.print_rule()
         if show_header:
             header = f"✻ 完成 [{step}]"
             if elapsed:
@@ -642,7 +733,7 @@ class Terminal:
             print(self.paint(header, self.BOLD, self.GREEN))
         body = content or "(空响应)"
         print(self.markdown(body) if self.rich else body)
-        print(self.paint(self.answer_rule(), self.DIM))
+        self.print_rule()
 
     def references(self, sources, missing=None):
         """显示页面级引用来源；sources 由工具返回的元数据生成。"""
@@ -652,19 +743,29 @@ class Terminal:
         print()
         if sources:
             print(self.paint("参考来源", self.BOLD))
+            width = self._term_width()
             for source in sources:
-                title = str(source.get("title") or source.get("url") or "")
+                title = " ".join(str(
+                    source.get("title") or source.get("url") or "").split())
                 url = str(source.get("url") or "")
-                sid = source.get("id") or ""
-                print(f"[{sid}] {title}")
+                sid = str(source.get("id") or "")
+                tag = f"[{sid}] "
+                tag_width = self._text_width(tag)
+                indent = " " * tag_width
+                title = self._clip_width(title, max(10, width - tag_width))
+                print(f"{self.paint(f'[{sid}]', self.BOLD, self.CYAN)} {title}")
                 if url and url != title:
-                    print(self.paint(f"    {url}", self.DIM))
+                    line = self._clip_width(url, max(10, width - tag_width))
+                    print(self.paint(indent + line, self.DIM))
                 published = source.get("published")
                 if published:
-                    print(self.paint(f"    发布时间: {published}", self.DIM))
+                    line = self._clip_width(
+                        f"发布时间: {published}", max(10, width - tag_width))
+                    print(self.paint(indent + line, self.DIM))
         if missing:
             print(self.paint(
                 "警告: 引用了不存在的来源: " + ", ".join(missing), self.YELLOW))
+        self._rule_last = False
 
     def usage(self, text):
         # token 只在最底部全局状态栏常驻最近一次用量；没有状态栏时才打印
@@ -730,7 +831,9 @@ class Terminal:
         self._reasoning_lines = 1
         self._reasoning_col = 0
         self._reasoning_active = True
-        sys.stderr.write(self.paint("推理中", self.DIM) + "\n")
+        sys.stderr.write(
+            self.paint(self.FRAMES[0], self.CYAN) + " "
+            + self.paint("推理中", self.DIM) + "\n")
         sys.stderr.flush()
         return True
 
@@ -799,7 +902,9 @@ class Terminal:
         self._reasoning_lines = 1
         self._reasoning_col = 0
         self._reasoning_active = True
-        sys.stderr.write(self.paint(header, self.DIM) + "\n")
+        sys.stderr.write(
+            self.paint(self.FRAMES[0], self.CYAN) + " "
+            + self.paint(header, self.DIM) + "\n")
         sys.stderr.flush()
         return True
 
@@ -1006,9 +1111,11 @@ class _Input:
         return "\n".join(lines)
 
     def _prompt_message(self):
+        # 注意：prompt_toolkit 每帧重绘都会调用这个回调，
+        # 不能在这里消费状态或打印，只返回提示符本身。
         ui = getattr(self.cfg, "ui", None)
         if ui is not None:
-            text = ui.prompt_separator() + ui.prompt(self.cfg.root)
+            text = ui.prompt(self.cfg.root)
         else:
             text = f"{_prompt_label(self.cfg.root)} ❯ "
         if _PTANSI is not None:
@@ -1071,7 +1178,12 @@ class _Input:
 
     def prompt_raw(self, root: str):
         """返回输入文本；EOF 返回 None，Ctrl-C 抛出 KeyboardInterrupt。"""
+        ui = getattr(self.cfg, "ui", None)
         if self.pt is not None:
+            if ui is not None:
+                sep = ui.take_prompt_separator()
+                if sep:
+                    print(sep, end="", flush=True)
             try:
                 result = self.pt.prompt(self._prompt_message)
             except EOFError:
@@ -1079,11 +1191,10 @@ class _Input:
             if result is None:
                 return None
             return result.strip()
-        ui = getattr(self.cfg, "ui", None)
         prompt_text = (ui.prompt(root) if ui is not None
                        else f"{_prompt_label(root)} ❯ ")
         if ui is not None:
-            sep = ui.prompt_separator()
+            sep = ui.take_prompt_separator()
             if sep:
                 print(sep, end="", flush=True)
         try:

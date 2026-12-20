@@ -335,3 +335,11 @@ memory.md 索引无需更新（acat 项目已有）。本地有未推送提交�
 - skills/_http_search.py：TIMEOUT 8→15；_searxng_search.py 复用该常量；web_search.py SEARCH_DEADLINE 8→20（须大于单次超时，原来 deadline 等于 timeout 导致慢后端必超时）；SearXNG 0 结果时带出 unresponsive_engines 原因；全后端失败时提示“全部搜索源不可用”。
 - 提示词精简（输出已承载的规则删掉）：web_search PROMPT 613→257 字，web_read 205→146，context7 147→75，vision 138→85；web_search 结果末尾固定加一句“要引用的页面先用 web_read 打开，回答写 S 编号”。技能提示词合计 1475→1363 字。
 - 测试：241 全过。
+
+## 2026-12-20 23:13 UI 细节打磨
+
+- ui.py：truecolor 补齐 TRUE_GREEN/TRUE_RED/TRUE_DIM；参考来源区 [S#] 青色加粗、标题/URL 按终端宽度截断并悬挂缩进；/help 有 rich 时改青色边框表格面板；启动面板配置值按宽度截断；推理/临时输出标题前加旋转符号；brief 工具行打印写法简化。
+- ui.py + llm.py：分隔线统一青色（CYAN），宽度自适应 `max(20, 终端列数-2)`；新增 print_rule()/take_prompt_separator() 去重（刚画过隔线时不重复画）；去掉回答前多余空行。
+- ui.py：输入框/底栏样式保留 git HEAD 实现（prompt_continuation、bottom-toolbar 浅灰配色）。
+- token 用量：底栏常驻单行显示不变；/status 新增「上次用量」3 行展示（llm._format_usage_lines：用量/缓存/上下文），cfg 新增 _last_elapsed。
+- 测试：243 全过。

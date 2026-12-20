@@ -61,7 +61,45 @@ def _approx_tokens(text: str, cfg=None) -> int:
     return max(1, int(cjk * cjk_ratio + other / other_ratio))
 
 
+def _format_usage_lines(usage, context, elapsed=None) -> list:
+    """把一次请求的用量拆成最多 3 行（/status 展示用）：用量、缓存、上下文。"""
+    if not isinstance(usage, dict):
+        return []
+    p = usage.get("prompt_tokens")
+    c = usage.get("completion_tokens")
+    t = usage.get("total_tokens")
+    if p is None and c is None and t is None:
+        return []
+    try:
+        p = int(p or 0)
+        c = int(c or 0)
+        t = int(t if t is not None else p + c)
+    except (TypeError, ValueError):
+        return []
+    lines = [f"tokens: in {p:,} + out {c:,} = {t:,}"]
+    if elapsed and elapsed > 0 and c > 0:
+        lines[0] += f" | {c / elapsed:.1f} t/s"
+    details = usage.get("prompt_tokens_details")
+    cached = details.get("cached_tokens") if isinstance(details, dict) else None
+    if cached:
+        try:
+            cached = int(cached)
+            cache_text = f"缓存 {cached:,}"
+            if p > 0:
+                ratio = min(100.0, max(0.0, cached * 100.0 / p))
+                cache_text += f" / {ratio:.1f}%"
+            lines.append(cache_text)
+        except (TypeError, ValueError):
+            pass
+    if context and context > 0:
+        left = max(0, context - t)
+        lines.append(
+            f"上下文 {context:,}, 剩 {left:,} ({left * 100.0 / context:.1f}%)")
+    return lines
+
+
 def _format_usage(usage, context, elapsed=None) -> str:
+    """单行版用量（底部状态栏用）：in/out/缓存/上下文。"""
     if not isinstance(usage, dict):
         return ""
     p = usage.get("prompt_tokens")
@@ -206,6 +244,7 @@ def _context_estimate(messages, cfg):
 def _reset_context_stats(cfg) -> None:
     cfg._last_usage = None
     cfg._last_sent_len = None
+    cfg._last_elapsed = None
     cfg._ctx_cache = None
 
 
@@ -637,8 +676,7 @@ def _parse_sse(resp, cfg, label: str, state=None, step=None,
                     if out:
                         if not prefix_printed:
                             prefix_printed = True
-                            print()
-                            print(ui.paint(ui.answer_rule(), ui.DIM), flush=True)
+                            ui.print_rule()
                             if show_header and step is not None:
                                 print(ui.paint(f"✻ 完成 [{step}]", ui.BOLD,
                                                ui.GREEN), flush=True)
@@ -672,8 +710,7 @@ def _parse_sse(resp, cfg, label: str, state=None, step=None,
             if tail:
                 if not prefix_printed:
                     prefix_printed = True
-                    print()
-                    print(ui.paint(ui.answer_rule(), ui.DIM), flush=True)
+                    ui.print_rule()
                     if show_header and step is not None:
                         print(ui.paint(f"✻ 完成 [{step}]", ui.BOLD,
                                        ui.GREEN), flush=True)
@@ -685,7 +722,7 @@ def _parse_sse(resp, cfg, label: str, state=None, step=None,
         if printed:
             if not ends_newline:
                 print()
-            print(ui.paint(ui.answer_rule(), ui.DIM), flush=True)
+            ui.print_rule()
         stop_spinner()
 
     if not content_parts and not tool_calls and finish is None:

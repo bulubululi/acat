@@ -272,6 +272,7 @@ def run_turn(messages, cfg) -> bool:
                 ui.error(f"模型请求失败: {e}")
                 return False
             cfg._last_usage = msg.get("_usage")
+            cfg._last_elapsed = msg.get("_elapsed")
             cfg._last_sent_len = sent_len
             finish = msg.get("_finish_reason")
             if (attempt == 0 and getattr(cfg, "auto_retry", True)
@@ -323,7 +324,7 @@ def run_turn(messages, cfg) -> bool:
                 # 流式已在 chat 内实时打印; 非流式在这里统一排版输出
                 ui.answer(step, content, show_header=used_tools,
                           elapsed=msg.get("_elapsed"))
-            # token 统计固定显示在回答下方（工具调用步骤不显示）
+            # token 统计固定显示在底部状态栏（工具调用步骤不显示）
             usage_line = _format_usage(msg.get("_usage"),
                                        getattr(cfg, "context", 0),
                                        msg.get("_elapsed"))

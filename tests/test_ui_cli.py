@@ -80,7 +80,7 @@ class UiAndCliTests(AgentTestCase):
         self.assertIn(term.PROMPT_BG, colored)
         self.assertIn("❯", colored)
         sep = term.prompt_separator()
-        self.assertTrue(sep.startswith(term.DIM))
+        self.assertTrue(sep.startswith(term.CYAN))
         self.assertIn("─", sep)
         self.assertTrue(sep.endswith("\n"))
 
@@ -755,6 +755,29 @@ class UiAndCliTests(AgentTestCase):
         self.assertEqual(len(toolbar.splitlines()), 1)
         self.assertIn("tokens: in 1 + out 2 = 3", toolbar)
         self.assertNotIn("Ctrl+R", toolbar)
+
+    def test_status_usage_three_lines(self):
+        cfg = self.cfg()
+        term = cfg.ui
+        cfg._last_usage = {
+            "prompt_tokens": 1234, "completion_tokens": 56,
+            "total_tokens": 1290,
+            "prompt_tokens_details": {"cached_tokens": 1000}}
+        cfg.context = 100000
+        term.rich = False
+        with captured() as (out, err):
+            term.status(cfg)
+        text = out.getvalue()
+        usage_lines = []
+        for line in text.splitlines():
+            s = line.strip()
+            if (s.startswith("tokens: in") or s.startswith("缓存 ")
+                    or (s.startswith("上下文 ") and ", 剩" in s)):
+                usage_lines.append(s)
+        self.assertEqual(len(usage_lines), 3)
+        self.assertIn("tokens: in 1,234 + out 56 = 1,290", usage_lines[0])
+        self.assertIn("缓存 1,000 / 81.0%", usage_lines[1])
+        self.assertIn("上下文 100,000, 剩 98,710 (98.7%)", usage_lines[2])
 
     def test_toolbar_shows_running_background_jobs(self):
         cfg = self.cfg()
