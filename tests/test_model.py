@@ -77,6 +77,23 @@ class ModelTests(AgentTestCase):
             agent.chat([{"role": "user", "content": "x"}], cfg)
         self.assertIn("模型响应格式异常", str(ctx.exception))
 
+    def test_repeated_blocked_calls_abort(self):
+        # 弱模型反复重试同一失败调用: 前 2 次真失败, 第 3 次起被拦截；
+        # 连续被拦截 5 次(第 7 步)必须中止本轮，而不是耗到 max_steps。
+        srv = self.server(*[tool_response(("read_file", {"path": "missing.txt"}))
+                            for _ in range(10)], final("不该到这里"))
+        cfg = self.cfg(url=srv.url, max_steps=20)
+        messages = [{"role": "system", "content": "s"},
+                    {"role": "user", "content": "读 missing.txt"}]
+        with captured() as (out, err):
+            ok = agent.run_turn(messages, cfg)
+        self.assertFalse(ok)
+        self.assertIn("中止本轮", err.getvalue() + out.getvalue())
+        self.assertEqual(len(srv.requests), 7)
+        # 第 5 步(被拦截 3 次)应插入提醒
+        self.assertTrue(any("已多次被拦截" in str(m.get("content") or "")
+                            for m in messages))
+
     def test_tool_loop_write_read(self):
         srv = self.server(
             tool_response(("write_file", {"path": "hello.py",

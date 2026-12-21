@@ -516,6 +516,13 @@ class FileToolTests(AgentTestCase):
         out = agent.execute("read_file", {"path": "missing.txt"}, cfg)
         self.assertIn("已跳过执行", out)
         self.assertNotIn("不是文件", out)
+        # 被拦截的调用不再累加"已失败"次数，而是单记拦截次数
+        self.assertIn("已实际失败 2 次", out)
+        self.assertIn("第 1 次拦截", out)
+        self.assertTrue(_tools.is_blocked_result(out))
+        out = agent.execute("read_file", {"path": "missing.txt"}, cfg)
+        self.assertIn("第 2 次拦截", out)
+        self.assertIn("已实际失败 2 次", out)
 
         out = agent.execute("read_file", {"path": "other.txt"}, cfg)
         self.assertIn("不是文件", out)

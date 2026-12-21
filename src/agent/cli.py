@@ -52,6 +52,7 @@ from .skills.vision import DEFAULT_VISION_MODEL, DEFAULT_VISION_URL
 from .tools import (
     DEFAULT_CAP_KEEP,
     execute,
+    is_blocked_result,
     is_error_result,
     reset_conversation_state,
     reset_tool_guard,
@@ -273,6 +274,10 @@ def _run_turn_with_interject(messages, cfg) -> bool:
         cfg._interjector = None
 
 
+BLOCKED_REMIND_AT = 3   # 连续被拦截调用达到此次数，插入强提醒
+BLOCKED_ABORT_AT = 5    # 连续被拦截调用达到此次数，中止本轮
+
+
 def run_turn(messages, cfg) -> bool:
     ui = _ui(cfg)
     reset_tool_guard(cfg)
@@ -286,6 +291,8 @@ def run_turn(messages, cfg) -> bool:
     used_tools = False
     compact_failed = False
     silent_steps = 0
+    blocked_streak = 0
+    blocked_reminded = False
     for step in range(1, cfg.max_steps + 1):
         if _drain_interjections(messages, cfg, ui):
             _autosave(cfg)
@@ -395,8 +402,13 @@ def run_turn(messages, cfg) -> bool:
             and len(calls) <= MAX_MULTI_READ_CALLS
             and all(name in MULTI_READ_TOOLS for name in call_names)
         )
+        blocked_in_step = 0
         if allow_multi_read:
             _run_multi_read_calls(calls, messages, cfg, ui, step, brief)
+            for m in messages[-len(calls):]:
+                c = m.get("content")
+                if isinstance(c, str) and is_blocked_result(c):
+                    blocked_in_step += 1
         for idx, c in enumerate(() if allow_multi_read else calls):
             if idx > 0 and not allow_multi_read:
                 # 写操作或混合调用时，仍只执行第一个，强制基于结果重新规划。
@@ -438,6 +450,8 @@ def run_turn(messages, cfg) -> bool:
                         changed_files.append(rel)
             ui.tool_result(result, temp_root=cfg.temp_root, brief=brief,
                        name=name)
+            if is_blocked_result(result):
+                blocked_in_step += 1
             tracker = getattr(cfg, "_lesson_tracker", None)
             if tracker is not None and fargs is not None:
                 tracker.note_tool_result(name, fargs, result)
@@ -457,6 +471,25 @@ def run_turn(messages, cfg) -> bool:
                                  "content": result})
         # 一轮工具执行结束（所有 tool 结果已配对），此时保存不会留下悬空 tool_calls
         _autosave(cfg)
+        # 熔断：同一调用反复撞墙时，弱模型拿到"已跳过"也会继续重试，不能只靠文案。
+        if blocked_in_step:
+            blocked_streak += blocked_in_step
+        else:
+            blocked_streak = 0
+            blocked_reminded = False
+        if blocked_streak >= BLOCKED_ABORT_AT:
+            ui.warn("模型连续多次重复调用且都被拦截，已中止本轮；"
+                    "可换模型或换种说法重试。")
+            if tracker is not None:
+                tracker.note_turn_start(used_tools)
+            return False
+        if blocked_streak >= BLOCKED_REMIND_AT and not blocked_reminded:
+            blocked_reminded = True
+            messages.append({"role": "user", "content":
+                             REMINDER_MARK + "你之前的调用已多次被拦截（相同参数"
+                             "重复调用不会成功）。不要再重复同一个调用，"
+                             "请换一种方法，或直接告诉用户为什么失败。"})
+            _autosave(cfg)
         if content_note:
             silent_steps = 0
         else:

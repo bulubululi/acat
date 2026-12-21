@@ -370,3 +370,25 @@ memory.md 索引无需更新（acat 项目已有）。本地有未推送提交�
 - `prompts.py`：`# 工具` 段末尾加一句，文件改错/不满意/Ctrl+C 中断后提示用户输入 `/undo`（或 `/undo N`）恢复（`run_shell` 的改动不在快照内）。
 - 新增 `src/agent/interject.py` + `cli.py`：任务执行期间后台线程按行读终端输入（select+os.read，非 TTY 自动停用）；`run_turn` 每步开头 `_drain_interjections()` 把插话作为 user 消息注入，`_run_turn_with_interject()` 在本轮结束后若还有插话则自动续跑下一轮；`ui.interject()` 显示「📝 已注入插话」，`/help` 增加提示。正在流式输出的那一步仍用 Ctrl+C 打断。
 - 测试：`tests/test_files.py` 加快照/撤销 2 例；`tests/test_ui_cli.py` 加插话 4 例、改 `/undo` 断言；全套 250 个通过，ruff 无告警；伪终端实测 `/undo` 与插话均生效。
+
+## 2026-12-21 09:54
+
+- /Users/user/tools/Agent/CHANGELOG.md
+
+已记录完成：
+
+- `~/.Agent/memory.md`：acat 行更新（加了 skill 说明）。
+- `CHANGELOG.md`：新增 2026-12-21 条目（big-task-protocol skill）。
+- `git commit`：`cee6ff3`（备份完成）。
+
+项目说明文档（README.md）路径仍有效，未动。
+
+要不要我丢一个“大任务:xxx”测试 skill 
+
+
+## 2026-12-21 10:08 重复调用拦截与连续被拦熔断
+
+- tools.py: 重复失败保护把「真实失败次数」和「拦截次数」分开记（原被拦调用也累加 failed，导致提示"已失败 14 次"实际只失败过 2 次）；新增 BLOCKED_PREFIX 与 is_blocked_result()，拦截文案改为"已实际失败 2 次，这是第 N 次拦截，不要重试，换方法或告知用户"。
+- cli.py: run_turn 加连续被拦截计数——连拦 3 次插入系统提醒，连拦 5 次直接中止本轮并提示换模型/换说法；中途有正常调用则清零。
+- 测试: test_files 补拦截文案断言；test_model 新增 test_repeated_blocked_calls_abort（10 次重复失败调用在第 7 步中止）。全套 251 个通过。
+

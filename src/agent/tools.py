@@ -99,6 +99,7 @@ GREP_SKIP_DIRS = {
 }
 DUPLICATE_LIMIT = 3
 LOOP_WINDOW = 12
+BLOCKED_PREFIX = "错误: 重复调用已被拦截"
 GLOB_MAX_MATCHES = 200
 GREP_TIME_LIMIT = 12
 GLOB_TIME_LIMIT = 12
@@ -269,6 +270,14 @@ def is_error_result(text: str) -> bool:
         return code not in ("0", "")
     return False
 
+
+
+def is_blocked_result(text: str) -> bool:
+    """判断工具结果是否属于"重复调用保护"的拦截，而非本次真的执行失败。"""
+    text = text or ""
+    return (text.startswith(BLOCKED_PREFIX)
+            or text.startswith("错误: 检测到连续重复调用")
+            or text.startswith("错误: 检测到循环调用"))
 
 
 def _iter_search_files(start: str, include: str, deadline=None):
@@ -621,12 +630,18 @@ def execute(name: str, a: dict, cfg) -> str:
     failed_count = int(entry.get("failed", 0))
     # 本次若是第 DUPLICATE_LIMIT 次失败则直接拦(前 DUPLICATE_LIMIT-1 次放行让模型看到错误)
     if failed_count >= DUPLICATE_LIMIT - 1:
-        guard[key] = {"failed": failed_count + 1}
+        # 真实失败次数不再累加（被拦下的调用并没有真的执行），单独记拦截次数，
+        # 否则文案会变成"已失败 15 次"，误导弱模型以为再试一次就能成功。
+        blocked_count = int(entry.get("blocked", 0)) + 1
+        guard[key] = {"failed": failed_count, "blocked": blocked_count}
         if len(guard) > 64:  # 防膨胀: 超限时只保留计数最大的几条
-            for k in sorted(guard, key=lambda k: guard[k].get("failed", 0))[:-32]:
+            for k in sorted(guard, key=lambda k: guard[k].get("failed", 0)
+                            + guard[k].get("blocked", 0))[:-32]:
                 guard.pop(k, None)
-        return (f"错误: 相同参数的调用已失败 {failed_count} 次, 已跳过执行。"
-                "请更换参数或思路, 不要重复同样的调用。")
+        return (f"{BLOCKED_PREFIX}: 相同参数的调用已实际失败 {failed_count} 次，"
+                f"这是第 {blocked_count} 次拦截，已跳过执行。"
+                "同样的调用再执行也不会成功，不要重试；请立刻换一种方法，"
+                "或直接告诉用户为什么失败。")
     if name != "shell_session":
         # 轮询会话本来就会重复同一调用，不按普通工具的循环规则拦截。
         loop_error = _loop_error(cfg, key, name)
