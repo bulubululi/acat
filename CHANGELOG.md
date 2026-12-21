@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 2026-12-21 09:54
+
+- skills: 新增 big-task-protocol skill（~/.Agent/skills/big-task-protocol.md），触发关键词“复杂任务”/“大任务”激活分步模式（识别大活 → git 备份 → 建 /tmp 目录 → 分步执行 → 验收驱动）。
+
 ## 2026-12-20 17:25
 
 - web_search/web_read: 新增进程内 TTL 缓存（_cache.py），15 分钟内重复搜索/读取直接复用，减少请求。
