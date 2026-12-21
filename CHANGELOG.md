@@ -392,3 +392,17 @@ memory.md 索引无需更新（acat 项目已有）。本地有未推送提交�
 - cli.py: run_turn 加连续被拦截计数——连拦 3 次插入系统提醒，连拦 5 次直接中止本轮并提示换模型/换说法；中途有正常调用则清零。
 - 测试: test_files 补拦截文案断言；test_model 新增 test_repeated_blocked_calls_abort（10 次重复失败调用在第 7 步中止）。全套 251 个通过。
 
+
+
+## 2026-12-21 10:11 自动 CHANGELOG 不再写入对话摘要
+
+- cli.py: 自动追加改为 `_append_changelog(cfg, changed_files, "")`，只记时间与文件列表，不再把回复正文（含问句）写进 CHANGELOG。
+
+## 2026-12-21 10:22 CHANGELOG 只写项目目录
+
+- cli_commands.py: `_project_root_for` 找不到项目根（无 .git 且不在 memory.md 登记路径下）时返回 None，不再退回启动目录；`~/.Agent/skills`、`/tmp` 普通目录不再生成 CHANGELOG。
+- 测试: test_misc 原“普通目录也写 CHANGELOG”用例改为不写，新增普通目录不生成 CHANGELOG 用例。全套 252 个通过。
+
+## 2026-12-21 10:28 删除 big-task-protocol 技能
+
+- 删除 `~/.Agent/skills/big-task-protocol.md`（流程多次调整后决定弃用）；`~/.Agent/memory.md` acat 行同步去掉该 skill 说明。

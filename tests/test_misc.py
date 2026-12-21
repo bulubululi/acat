@@ -107,12 +107,21 @@ class ChangelogRoutingTests(AgentTestCase):
         self.assertFalse(os.path.exists(os.path.join(cfg.root, "CHANGELOG.md")))
         self.assertTrue(os.path.exists(os.path.join(nested, "CHANGELOG.md")))
 
-    def test_changes_inside_plain_root_keep_root_changelog(self):
+    def test_changes_inside_plain_root_do_not_write_changelog(self):
         cfg = self.cfg()
         changed = os.path.join(cfg.root, "x.py")
         open(changed, "w", encoding="utf-8").write("x")
         _cli._append_changelog(cfg, ["x.py"], "summary")
-        self.assertTrue(os.path.exists(os.path.join(cfg.root, "CHANGELOG.md")))
+        self.assertFalse(os.path.exists(os.path.join(cfg.root, "CHANGELOG.md")))
+
+    def test_plain_dir_without_project_gets_no_changelog(self):
+        cfg = self.cfg()
+        plain = os.path.join(self.tmp, "skills")
+        os.makedirs(plain)
+        changed = os.path.join(plain, "big-task-protocol.md")
+        open(changed, "w", encoding="utf-8").write("x")
+        _cli._append_changelog(cfg, [changed], "summary")
+        self.assertFalse(os.path.exists(os.path.join(plain, "CHANGELOG.md")))
 
 class MachineModeTests(AgentTestCase):
     """打手模式（machine mode）纯函数单元测试。"""

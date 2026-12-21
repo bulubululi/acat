@@ -96,7 +96,11 @@ class _LessonTracker:
             pass
 
 def _project_root_for(path, root):
-    """改动文件所属的项目根（最近的 .git 或 memory.md 路径）；找不到时退回启动根。"""
+    """改动文件所属的项目根（最近的 .git 或 memory.md 登记路径）。
+
+    找不到项目根时返回 None——不退回启动根，避免在 ~/.Agent/skills 这类
+    非项目目录里生成 CHANGELOG.md。
+    """
     if not path:
         return None
     full = path if os.path.isabs(path) else os.path.join(root, path)
@@ -124,19 +128,19 @@ def _project_root_for(path, root):
     except Exception:
         pass
     inside = full == root_real or full.startswith(root_real + os.sep)
-    if candidates:
-        project = max(candidates, key=len)
-        if inside and root_real.startswith(project + os.sep):
-            return root_real
-        return project
-    return root_real if inside else None
+    if not candidates:
+        return None
+    project = max(candidates, key=len)
+    if inside and root_real.startswith(project + os.sep):
+        return root_real
+    return project
 
 
 def _append_changelog(cfg, files, summary) -> None:
     """任务结束时把本轮改动追加到各自项目的 CHANGELOG.md（草稿式，不提交）。
 
-    改动文件不在启动根（cfg.root）下时，写到文件所在项目的 .git / memory.md 根，
-    避免在启动目录里留下另一个项目的变更记录。
+    只写项目根（最近的 .git 或 memory.md 登记的路径）；不属于任何项目的
+    改动（如 ~/.Agent/skills 下的技能文件、/tmp 普通目录）不写 CHANGELOG。
     """
     if not files:
         return

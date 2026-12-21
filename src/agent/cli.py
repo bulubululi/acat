@@ -382,7 +382,9 @@ def run_turn(messages, cfg) -> bool:
                 ui.warn("注意: 本次回答达到 max_tokens 上限, 可能被截断; 可用 --max-tokens 调大。")
             _show_sources(cfg, content, ui)
             if changed_files and getattr(cfg, "changelog", True):
-                _append_changelog(cfg, changed_files, content[:200])
+                # 不传对话摘要：自动追加只记时间与改动文件，正文由模型在
+                # “记录”时手写；否则口语回复（含问句）会被原样塞进 CHANGELOG。
+                _append_changelog(cfg, changed_files, "")
             if tracker is not None:
                 tracker.note_turn_start(used_tools)
             return True
