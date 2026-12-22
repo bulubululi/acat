@@ -406,3 +406,18 @@ memory.md 索引无需更新（acat 项目已有）。本地有未推送提交�
 ## 2026-12-21 10:28 删除 big-task-protocol 技能
 
 - 删除 `~/.Agent/skills/big-task-protocol.md`（流程多次调整后决定弃用）；`~/.Agent/memory.md` acat 行同步去掉该 skill 说明。
+
+## 2026-12-21 18:18 默认最大步数 60 → 3000
+
+- `cli_args.py`: `DEFAULT_MAX_STEPS` 60 → 3000；`config.py`: `Config.max_steps` 默认 60 → 3000；同步 `docs/usage.md` 与 `tests/test_ui_cli.py` 两处断言。
+- 交互模式 `/max` 命令的 1000 上限未改。
+
+## 2026-12-22 14:05 修复批处理任务上下文不自动压缩
+
+- `llm.py`: `_compact_history` 原先只按“用户轮次”切分，单条用户消息的批处理任务（如 auto_scan 一次性 prompt）轮次永远 ≤ keep_turns，直接返回 False，读源码多了撑爆上下文（实测 133k > 131k 报 HTTP 400）。
+- 新增单次任务模式：`len(user_idxs) <= 1` 时保留 system + 任务消息 + 最近 `SINGLE_TURN_TAIL`(8) 条，中间历史压成摘要插在任务消息之后；切点跳过 `role=tool`，避免 tool 消息脱离 assistant tool_calls 开头。
+- 全套测试（test_model 58 + test_ui_cli 64）通过。
+
+## 2026-12-22 14:05
+
+- /Users/user/tools/Agent/CHANGELOG.md

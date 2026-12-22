@@ -125,7 +125,7 @@ python3 -m pip install --user prompt_toolkit rich
 | `--vision-api-key` | `AGENT_VISION_API_KEY` | 空 | 视觉模型 key；为空时读取环境变量 `GEMINI_API_KEY` |
 | `--no-vision` | — | — | 禁用 `view_image` 看图技能 |
 | `--all-tools` | — | 关 | 不按请求裁剪技能工具，始终把联网/浏览器/SSH/看图等全部可用工具发给模型 |
-| `--max-steps` | — | 60 | 单次任务最多模型往返步数 |
+| `--max-steps` | — | 3000 | 单次任务最多模型往返步数 |
 | `--shell-timeout` | — | 120 | shell 硬超时秒数；若早于自动后台时间则到点终止 |
 | `--shell-yield-ms` | — | 10000 | 前台等待多少毫秒后自动转后台并返回 session_id |
 | `--read-lines` | — | 200 | `read_file` 默认最多读取行数（上限 200） |

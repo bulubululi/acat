@@ -282,7 +282,7 @@ class UiAndCliTests(AgentTestCase):
             input_text="/max\n/max abc\n/max 0\n/max 30\n/max\n/max 5000\n"
                        "/max\n/status\n/exit\n", env=env)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("当前最大步数: 60", result.stdout)
+        self.assertIn("当前最大步数: 3000", result.stdout)
         self.assertIn("/max 需要正整数: abc", result.stderr)
         self.assertIn("/max 需要正整数: 0", result.stderr)
         self.assertIn("已设置最大步数: 30", result.stdout)
@@ -1132,7 +1132,7 @@ class UiAndCliTests(AgentTestCase):
         cfg = agent.parse_args(["-r", self.root, "--no-stream"])
         self.assertIsInstance(cfg, Config)
         self.assertTrue(cfg.allow_shell)
-        self.assertEqual(cfg.max_steps, 60)
+        self.assertEqual(cfg.max_steps, 3000)
         self.assertFalse(cfg.stream)
         # 未在 dataclass 声明的动态属性仍可写入（运行期状态）
         cfg._whatever = 1

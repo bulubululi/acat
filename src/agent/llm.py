@@ -17,6 +17,7 @@ DEFAULT_SUMMARY_MAX_TOKENS = 2048
 DEFAULT_SUMMARY_MESSAGE_CHARS = 1500
 DEFAULT_SUMMARY_INPUT_CHARS = 12000
 SUMMARY_MARK = "【更早对话摘要】"
+SINGLE_TURN_TAIL = 8  # 单次任务模式压缩时保留的最近消息条数
 REMINDER_MARK = "【系统提醒】"
 _CJK_RE = re.compile(r"[\u4e00-\u9fff]")
 # 字符→token 的粗略系数（CJK 字符与其它字符分别计）；仅在服务端未返回
@@ -425,7 +426,19 @@ def _compact_history(messages, cfg, keep_turns: int):
                  and not _is_summary_message(m)
                  and not _is_reminder_message(m)]
     summary_only = False
-    if len(user_idxs) <= keep_turns:
+    # 批处理/单次任务模式：整段只有 1 条用户消息（任务本身），
+    # 按轮次保留永远等于“全保留”，必须按“保留头尾、压缩中间”处理。
+    batch_mode = (len(user_idxs) <= 1 and (not user_idxs or user_idxs[0] == 1))
+    if batch_mode:
+        # 保留 system + 任务消息，压缩 messages[2:] 中除最近 tail 条之外的部分
+        cut = max(2, len(messages) - SINGLE_TURN_TAIL)
+        # 摘要消息角色是 user，切点不能落在 tool 结果上（tool 必须以 assistant tool_calls 开头）
+        while cut < len(messages) and messages[cut].get("role") == "tool":
+            cut += 1
+        older = messages[2:cut]
+        if not older:
+            return False, None
+    elif len(user_idxs) <= keep_turns:
         summary_idxs = [i for i in range(1, len(messages))
                         if _is_summary_message(messages[i])]
         if not summary_idxs:
@@ -479,9 +492,15 @@ def _compact_history(messages, cfg, keep_turns: int):
     if not summary:
         finish = msg.get("_finish_reason")
         return False, f"压缩失败: 摘要为空（finish_reason={finish or '未知'}）"
-    messages[:] = ([messages[0],
-                    {"role": "user", "content": SUMMARY_MARK + "\n" + summary}]
-                   + messages[cut:])
+    if batch_mode:
+        # 保留 system 和首条任务消息，摘要插在其后
+        messages[:] = ([messages[0], messages[1],
+                        {"role": "user", "content": SUMMARY_MARK + "\n" + summary}]
+                       + messages[cut:])
+    else:
+        messages[:] = ([messages[0],
+                        {"role": "user", "content": SUMMARY_MARK + "\n" + summary}]
+                       + messages[cut:])
     _reset_context_stats(cfg)
     if summary_only:
         before = sum(len(m.get("content") or "") for m in older)

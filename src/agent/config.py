@@ -24,7 +24,7 @@ class Config:
     root_explicit: bool = False
     temp_root: str = "/tmp"
     allow_shell: bool = True
-    max_steps: int = 60
+    max_steps: int = 3000
     shell_timeout: int = 120
     shell_yield_ms: int = 10000
     read_lines: int = 200
