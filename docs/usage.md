@@ -56,7 +56,7 @@ acat -r . "查一下 Next.js route 怎么流式返回 OpenAI 响应"
 本项目保存 acat 的源码、自测与文档。本机 `acat` 命令通过 PATH 直接执行项目的入口脚本（`agent` 保留为兼容别名），不再使用 `~/.local/bin/agent` 副本。
 
 - 可执行入口：[acat](../acat)（薄入口，Python 3；`agent` 为兼容别名）
-- 源码包：[src/agent/](../src/agent/)（`cli.py` / `tools.py` / `ui.py` / `llm.py`）
+- 源码包：[src/agent/](../src/agent/)（`cli.py` / `cli_turn.py` / `cli_chat.py` / `tools.py` / `ui.py` / `ui_input.py` / `llm.py`）
 - 技能目录：[src/agent/skills/](../src/agent/skills/)（工具型技能与 `prompts/*.md` 提示型技能）
 - 大模型 skill：[skills/acat-worker/](../skills/acat-worker/)（供外部大模型/agent 通过 `acat -f` 派单）
 - 自测脚本：[test_agent.py](../test_agent.py)

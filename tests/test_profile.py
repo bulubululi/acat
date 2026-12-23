@@ -51,7 +51,7 @@ class ProfileTests(AgentTestCase):
 
         cfg = self.cfg()
         with mock.patch.dict(os.environ, {"ACAT_PROFILE": profile_path}), \
-                mock.patch.object(_cli, "_input", return_value=FakeInput()):
+                mock.patch.object(_cli_chat, "_input", return_value=FakeInput()):
             with captured() as (out, err):
                 _cli.run_chat(cfg)
         text = out.getvalue() + err.getvalue()

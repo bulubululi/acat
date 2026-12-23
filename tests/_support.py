@@ -29,7 +29,7 @@ SRC_DIR = os.path.join(BASE_DIR, "src")
 if SRC_DIR not in sys.path:
     sys.path.insert(0, SRC_DIR)
 
-from agent import cli as _cli, input as _input_mod, llm as _llm, session as _session, tools as _tools, ui as _ui  # noqa: E402
+from agent import cli as _cli, cli_chat as _cli_chat, cli_turn as _cli_turn, input as _input_mod, llm as _llm, session as _session, tools as _tools, ui as _ui, ui_input as _ui_input  # noqa: E402
 from agent import skills as _skills  # noqa: E402
 from agent import machine as _machine  # noqa: E402
 from agent import profile as _profile  # noqa: E402
@@ -49,7 +49,7 @@ class _AgentModules:
     """测试沿用 agent.<name> 写法，按需转发到拆包后的四个模块。"""
 
     def __getattr__(self, name):
-        for module in (_cli, _input_mod, _llm, _session, _tools, _ui):
+        for module in (_cli, _cli_chat, _cli_turn, _input_mod, _llm, _session, _tools, _ui, _ui_input):
             if hasattr(module, name):
                 return getattr(module, name)
         raise AttributeError(name)

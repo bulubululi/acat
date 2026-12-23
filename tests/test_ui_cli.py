@@ -61,7 +61,7 @@ class UiAndCliTests(AgentTestCase):
         inp.rl = None
         inp._pinned = False
         import unittest.mock as mock
-        with mock.patch.object(_ui, "_PTANSI", lambda text: text):
+        with mock.patch.object(_ui_input, "_PTANSI", lambda text: text):
             text = inp.prompt_raw(root)
         self.assertEqual(text, "hello")
         message = captured["message"]
@@ -337,11 +337,11 @@ class UiAndCliTests(AgentTestCase):
             messages.append({"role": "assistant", "content": "hi"})
             return True
 
-        with mock.patch.object(_cli, "_input", return_value=FakeInput()), \
-                mock.patch.object(_cli, "run_turn", side_effect=fake_run_turn), \
-                mock.patch.object(_cli, "_handoff_summary",
+        with mock.patch.object(_cli_chat, "_input", return_value=FakeInput()), \
+                mock.patch.object(_cli_turn, "run_turn", side_effect=fake_run_turn), \
+                mock.patch.object(_cli_chat, "_handoff_summary",
                                   return_value=("交接报告内容", None)), \
-                mock.patch.object(_cli, "_save_session",
+                mock.patch.object(_cli_chat, "_save_session",
                                   return_value="handoff-backup.json"):
             with captured() as (out, err):
                 _cli.run_chat(cfg)
@@ -377,9 +377,9 @@ class UiAndCliTests(AgentTestCase):
             messages.append({"role": "assistant", "content": "hi"})
             return True
 
-        with mock.patch.object(_cli, "_input", return_value=fake), \
-                mock.patch.object(_cli, "run_turn", side_effect=fake_run_turn), \
-                mock.patch.object(_cli, "_handoff_summary",
+        with mock.patch.object(_cli_chat, "_input", return_value=fake), \
+                mock.patch.object(_cli_turn, "run_turn", side_effect=fake_run_turn), \
+                mock.patch.object(_cli_chat, "_handoff_summary",
                                   return_value=(None, "模型挂了")):
             with captured() as (out, err):
                 _cli.run_chat(cfg)
@@ -461,8 +461,8 @@ class UiAndCliTests(AgentTestCase):
 
         with mock.patch.dict(os.environ,
                              {"AGENT_AUTO_SESSION_DIR": auto_dir}, clear=False):
-            with mock.patch.object(_cli, "_input", return_value=FakeInput()), \
-                    mock.patch.object(_cli, "run_turn",
+            with mock.patch.object(_cli_chat, "_input", return_value=FakeInput()), \
+                    mock.patch.object(_cli_turn, "run_turn",
                                       side_effect=fake_run_turn):
                 with captured() as (out, err):
                     _cli.run_chat(cfg)
@@ -493,11 +493,11 @@ class UiAndCliTests(AgentTestCase):
             return True
 
         with mock.patch.object(
-                _cli, "_input",
+                _cli_chat, "_input",
                 return_value=self.fake_input(["第一问", "第二问", "/exit"])), \
-                mock.patch.object(_cli, "run_turn",
+                mock.patch.object(_cli_turn, "run_turn",
                                   side_effect=fake_run_turn), \
-                mock.patch.object(_cli, "recall_lessons",
+                mock.patch.object(_cli_chat, "recall_lessons",
                                   side_effect=lambda *a, **k: next(lessons)), \
                 captured():
             _cli.run_chat(cfg)
@@ -536,7 +536,7 @@ class UiAndCliTests(AgentTestCase):
                                 {"AGENT_AUTO_SESSION_DIR": ""}, clear=False):
             agent._save_auto_session(
                 cfg, old_messages, "old-session", "2026-01-01 00:00:00")
-            with mock.patch.object(_cli, "_input", return_value=FakeInput()):
+            with mock.patch.object(_cli_chat, "_input", return_value=FakeInput()):
                 with captured() as (out, err):
                     _cli.run_chat(cfg)
             text = out.getvalue() + err.getvalue()
@@ -647,7 +647,7 @@ class UiAndCliTests(AgentTestCase):
         with mock.patch.object(sys, "stdin", fake):
             with mock.patch("builtins.input", side_effect=["第一行", ""]):
                 with mock.patch.object(
-                        _ui.select, "select",
+                        _ui_input.select, "select",
                         side_effect=[([fake], [], []), ([fake], [], []),
                                      ([], [], [])]):
                     with captured() as (out, err):
@@ -669,7 +669,7 @@ class UiAndCliTests(AgentTestCase):
             with mock.patch("builtins.input",
                             side_effect=["第一行", "最后一行"]):
                 with mock.patch.object(
-                        _ui.select, "select",
+                        _ui_input.select, "select",
                         side_effect=[([fake], [], []), ([], [], [])]):
                     with captured() as (out, err):
                         text = inp.prompt_raw(cfg.root)
@@ -682,7 +682,7 @@ class UiAndCliTests(AgentTestCase):
         inp = self._input_no_pt(cfg)
         with mock.patch.object(sys, "stdin", fake):
             with mock.patch("builtins.input", side_effect=["第一行"]):
-                with mock.patch.object(_ui.select, "select") as selector:
+                with mock.patch.object(_ui_input.select, "select") as selector:
                     with captured() as (out, err):
                         text = inp.prompt_raw(cfg.root)
         self.assertEqual(text, "第一行")
@@ -704,9 +704,9 @@ class UiAndCliTests(AgentTestCase):
         inp = self._input_no_pt(cfg)
         self.assertEqual(inp._rl_completer("/com", 0), "/compact")
         self.assertIsNone(inp._rl_completer("abc", 0))
-        self.assertEqual(_ui.COMMANDS[:2], ["/new", "/n"])
-        self.assertNotIn("/profile", _ui.COMMANDS)
-        self.assertIn("/undo", _ui.COMMANDS)
+        self.assertEqual(_ui_input.COMMANDS[:2], ["/new", "/n"])
+        self.assertNotIn("/profile", _ui_input.COMMANDS)
+        self.assertIn("/undo", _ui_input.COMMANDS)
 
     def test_ui_help_status_startup(self):
         cfg = self.cfg()
@@ -956,7 +956,7 @@ class UiAndCliTests(AgentTestCase):
         cfg = self.cfg()
         fake = self.fake_input([KeyboardInterrupt(), "/exit"])
         import unittest.mock as mock
-        with mock.patch.object(_cli, "_input", return_value=fake), \
+        with mock.patch.object(_cli_chat, "_input", return_value=fake), \
                 captured() as (out, err):
             agent.run_chat(cfg)
         self.assertIn("已取消输入", out.getvalue())
@@ -967,7 +967,7 @@ class UiAndCliTests(AgentTestCase):
         cfg = self.cfg()
         fake = self.fake_input([KeyboardInterrupt(), KeyboardInterrupt()])
         import unittest.mock as mock
-        with mock.patch.object(_cli, "_input", return_value=fake), \
+        with mock.patch.object(_cli_chat, "_input", return_value=fake), \
                 captured() as (out, err):
             agent.run_chat(cfg)
         self.assertIn("已退出", out.getvalue())
@@ -983,8 +983,8 @@ class UiAndCliTests(AgentTestCase):
             calls.append(len(messages))
             raise KeyboardInterrupt
 
-        with mock.patch.object(_cli, "_input", return_value=fake), \
-                mock.patch.object(_cli, "run_turn", side_effect=interrupt), \
+        with mock.patch.object(_cli_chat, "_input", return_value=fake), \
+                mock.patch.object(_cli_turn, "run_turn", side_effect=interrupt), \
                 captured() as (out, err):
             agent.run_chat(cfg)
         self.assertEqual(len(calls), 1)
@@ -1018,7 +1018,7 @@ class UiAndCliTests(AgentTestCase):
         with open(os.path.join(self.root, "sub", "file.txt"), "w",
                   encoding="utf-8") as f:
             f.write("x")
-        completer = _ui._AgentCompleter(lambda: self.root)
+        completer = _ui_input._AgentCompleter(lambda: self.root)
 
         def texts(value):
             return [c.text for c in
@@ -1039,8 +1039,8 @@ class UiAndCliTests(AgentTestCase):
                 self.kwargs = kwargs
 
         import unittest.mock as mock
-        with mock.patch.object(_ui, "PromptSession", FakeSession), \
-                mock.patch.object(_ui, "HISTORY_FILE",
+        with mock.patch.object(_ui_input, "PromptSession", FakeSession), \
+                mock.patch.object(_ui_input, "HISTORY_FILE",
                                   os.path.join(self.tmp, "history")), \
                 mock.patch.object(sys, "stdin", FakeTTY()):
             inp = _ui._Input(self.cfg())
@@ -1220,7 +1220,7 @@ class UiAndCliTests(AgentTestCase):
             return {"content": "好的", "_finish_reason": "stop",
                     "_streamed": False}
 
-        with mock.patch.object(_cli, "chat", side_effect=fake_chat), \
+        with mock.patch.object(_cli_turn, "chat", side_effect=fake_chat), \
                 captured() as (out, err):
             ok = _cli.run_turn(messages, cfg)
         self.assertTrue(ok)
@@ -1258,8 +1258,8 @@ class UiAndCliTests(AgentTestCase):
             messages.append({"role": "assistant", "content": "半截"})
             return True
 
-        with mock.patch.object(_cli, "Interjector", FakeInterj), \
-                mock.patch.object(_cli, "run_turn", side_effect=fake_turn), \
+        with mock.patch.object(_cli_turn, "Interjector", FakeInterj), \
+                mock.patch.object(_cli_turn, "run_turn", side_effect=fake_turn), \
                 captured():
             ok = _cli._run_turn_with_interject(messages, cfg)
         self.assertTrue(ok)

@@ -421,3 +421,8 @@ memory.md 索引无需更新（acat 项目已有）。本地有未推送提交�
 ## 2026-12-22 14:05
 
 - /Users/user/tools/Agent/CHANGELOG.md
+
+## 2026-12-23 22:28
+
+- 大文件拆分：ui.py (1333行) → ui.py (1036行) + ui_input.py (297行，_Input 交互输入)；cli.py (997行) → cli.py (136行) + cli_turn.py (391行) + cli_chat.py (391行)。
+- 修复拆分遗漏：ui_input.py 缺 `import atexit`，导致历史文件保存回调注册被静默吞掉、CLI 历史不再写入；补 import 后 252 测试全过（251 通过 1 跳过）。
