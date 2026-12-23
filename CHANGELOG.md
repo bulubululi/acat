@@ -441,3 +441,13 @@ memory.md 索引无需更新（acat 项目已有）。本地有未推送提交�
 - src/agent/memory.py
 - src/agent/skills/learn.py
 - src/agent/prompts.py
+
+## 2026-12-23 22:47
+
+- /Users/user/tools/Agent/LICENSE
+- /Users/user/tools/Agent/README.md
+
+## 2026-12-23 22:49
+
+- /Users/user/tools/Agent/LICENSE
+- /Users/user/tools/Agent/README.md
