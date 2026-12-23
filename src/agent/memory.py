@@ -232,6 +232,90 @@ def recall_lessons(cfg, query: str, limit: int = MAX_LESSONS_INJECTED) -> str:
 
 LESSON_DECAY_DAYS = 30
 
+# ---------------------------------------------------------------------------
+# 项目级教训：写在项目 AGENTS.md 的「## 历史教训」节，不进 lessons.jsonl
+# ---------------------------------------------------------------------------
+
+PROJECT_LESSONS_HEADER = "## 历史教训"
+
+
+def find_project_root(path: str) -> str | None:
+    """从 path 向上找最近的 .git 目录；找不到返回 None。"""
+    if not path:
+        return None
+    full = os.path.realpath(os.path.expanduser(path))
+    parent = os.path.dirname(full) if os.path.isfile(full) else full
+    while True:
+        if os.path.exists(os.path.join(parent, ".git")):
+            return parent
+        up = os.path.dirname(parent)
+        if up == parent:
+            return None
+        parent = up
+
+
+def append_project_lesson(root: str, rule: str) -> bool:
+    """把一条教训追加到 <root>/AGENTS.md 的「## 历史教训」节。返回是否成功。"""
+    if not root:
+        return False
+    path = os.path.join(root, "AGENTS.md")
+    stamp = time.strftime("%Y-%m-%d")
+    line = f"- {stamp}: {rule.strip()}"
+    try:
+        text = ""
+        if os.path.exists(path):
+            with open(path, encoding="utf-8", errors="replace") as f:
+                text = f.read()
+        lines = text.splitlines()
+        # 已有该节：追加到节末尾（下一个 ## 标题或文件尾之前）
+        if PROJECT_LESSONS_HEADER in lines:
+            idx = lines.index(PROJECT_LESSONS_HEADER)
+            end = len(lines)
+            for i in range(idx + 1, len(lines)):
+                if lines[i].startswith("## "):
+                    end = i
+                    break
+            # 跳过节内空行，插在最后一个非空行后
+            insert = end
+            while insert > idx + 1 and not lines[insert - 1].strip():
+                insert -= 1
+            lines.insert(insert, line)
+        else:
+            if lines and lines[-1].strip():
+                lines.append("")
+            lines.extend([PROJECT_LESSONS_HEADER, "", line, ""])
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            f.write("\n".join(lines) + "\n")
+        os.replace(tmp, path)
+        return True
+    except OSError:
+        return False
+
+
+def read_project_lessons(root: str) -> str:
+    """读取项目 AGENTS.md「## 历史教训」节文本；无则返回空串。"""
+    if not root:
+        return ""
+    path = os.path.join(root, "AGENTS.md")
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            lines = f.read().splitlines()
+    except OSError:
+        return ""
+    if PROJECT_LESSONS_HEADER not in lines:
+        return ""
+    idx = lines.index(PROJECT_LESSONS_HEADER)
+    out = []
+    for line in lines[idx + 1:]:
+        if line.startswith("## "):
+            break
+        if line.strip():
+            out.append(line)
+    if not out:
+        return ""
+    return "# 项目历史教训（AGENTS.md）\n" + "\n".join(out)
+
 
 def list_lessons(status: str = "candidate"):
     """按状态列出 lessons。"""

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from ..memory import (
     append_lesson,
+    append_project_lesson,
     decay_lessons,
     discard_lesson,
     lessons_path,
@@ -21,7 +22,7 @@ TOOL = {
                 "rule": {"type": "string",
                          "description": "一条可执行的规则，如“改完 schema 后必须先跑 migrate dry-run”"},
                 "scope": {"type": "string",
-                          "description": "适用范围：项目路径（如 repo:/path/to/proj）或 global；留空默认 global"},
+                          "description": "适用范围：项目路径（如 repo:/path/to/proj）或 global；留空默认 global。repo: 开头的经验写入项目 AGENTS.md，不进 lessons.jsonl"},
                 "trigger": {"type": "array", "items": {"type": "string"},
                             "description": "触发关键词，如 [\"schema\", \"migration\"]"},
             },
@@ -50,6 +51,13 @@ def run(a: dict, cfg) -> str:
     if not isinstance(trigger, list):
         trigger = []
     trigger = [str(t).strip() for t in trigger if str(t).strip()][:8]
+    if scope.startswith("repo:"):
+        root = scope[len("repo:"):].strip()
+        if not root:
+            return "错误: repo: 后必须跟项目路径"
+        if append_project_lesson(root, rule):
+            return f"已写入项目 AGENTS.md: {rule[:120]}"
+        return f"写入项目 AGENTS.md 失败（路径不存在或不可写）: {root}"
     try:
         status = append_lesson(rule, scope=scope, trigger=trigger)
     except (OSError, ValueError) as e:

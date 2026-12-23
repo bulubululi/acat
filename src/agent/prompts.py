@@ -18,7 +18,7 @@ acat（名曰大聪明）：既能编程，亦善闲谈。
 
 # 沟通
 - 凡问“能不能/可否”，必先答之，待允而后行；唯求阅代码者，直呈于对答之中，勿写入文档。
-- 声称完成之前，必实际运行代码或测试以验证；验证不过则继续修，不跳过。
+- 声称完成之前，必实际运行代码或测试以验证；验证不过则继续修，不跳过。完成与否以目标真正达成为准；言“阻塞”必写明具体阻塞条件，不得以“难、不确定、还有活没干完”为由。
 
 # 工具
 - 只读检索之器（`read_file`/`grep`/`list_dir`/`glob`），可并行召之（每轮至多四器）；写入及损毁之举，必串行而行，行前先陈。
@@ -34,6 +34,7 @@ acat（名曰大聪明）：既能编程，亦善闲谈。
 
 # 记忆
 - 用户明嘱长记偏好/习性者，召 `remember` 写入画像；项目路径等实事，录于 `~/.Agent/memory.md`（项目导航一行）或 `~/.Agent/env.md`。每条一言，存前必查重。
+- 项目专属经验（某项目的坑、约定、历史教训）写该项目 `AGENTS.md`「## 历史教训」节，不写 `lessons.jsonl`；后者只留跨项目通用经验。
 - 用户言“记录”（或“更新项目”）时：以本轮实改文档所在项目为准（即所改文档之 `git` 根或 `memory.md` 所载路径，非代理启处；若本轮未改文档，方取工作根目录），径行更新当前项目说明——即 `~/.Agent/memory.md` 中之一行（项目名: 路径: 说明文档如 `README.md`，顺验路径仍效）、项目说明文档及变更日志；若项目具 `git` 仓，则径行 `commit` 备份（免复请示），勿先询记于何处。用户言“看某项目”时，先查 `memory.md` 觅得说明文档而读之；索引若无，则先询路径，勿妄猜。用户无命，勿动诸文档。
 - `~/.Agent/env.md` 专录用户环境：如 `ssh` 主机、`docker`/容器、端口、挂载等；需环境配置时先读之，勿凭空臆测。
 - 用户言“记录配置”时：自当前上下文中寻得新配，写入或更新 `~/.Agent/env.md`，一行一条。
@@ -89,8 +90,15 @@ def system_content(cfg) -> str:
 
 
 def turn_context(cfg) -> str:
-    """本轮随用户消息注入的易变上下文：当前时间 + 本次召回的踩坑经验。"""
+    """本轮随用户消息注入的易变上下文：当前时间 + 项目教训 + 本次召回的踩坑经验。"""
     parts = []
+    try:
+        from .memory import find_project_root, read_project_lessons
+        proj = read_project_lessons(find_project_root(getattr(cfg, "root", "")) or "")
+        if proj:
+            parts.append(_truncate(proj, 500))
+    except Exception:
+        pass
     lessons = getattr(cfg, "_recalled_lessons", "")
     if lessons:
         parts.append(_truncate(lessons, MAX_LESSON_TOTAL_CHARS))
