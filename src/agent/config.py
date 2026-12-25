@@ -63,7 +63,7 @@ class Config:
     vision_url: str = ""
     vision_model: str = ""
     vision_api_key: str = ""
-    show_reasoning: bool = False
+    show_reasoning: bool = True
     show_tools: bool = False
     show_search_details: bool = True
     stream: bool = True

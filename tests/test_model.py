@@ -746,10 +746,13 @@ class ModelTests(AgentTestCase):
 
     def test_reasoning_display_flag(self):
         cfg = self.cfg()
-        self.assertFalse(getattr(cfg, "show_reasoning", True))
+        self.assertTrue(getattr(cfg, "show_reasoning", False))
         shown = agent.parse_args(["-r", self.root, "--show-reasoning",
                                   "--no-stream"])
         self.assertTrue(shown.show_reasoning)
+        hidden = agent.parse_args(["-r", self.root, "--hide-reasoning",
+                                   "--no-stream"])
+        self.assertFalse(hidden.show_reasoning)
 
     def test_streaming_markdown(self):
         srv = self.server(sse_text("# 标题\n\n**粗体**\n",

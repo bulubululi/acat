@@ -994,6 +994,96 @@ class UiAndCliTests(AgentTestCase):
         self.assertIn("已退出", text)
         self.assertEqual(fake.history, ["第一问"])
 
+    @staticmethod
+    def _assert_tool_calls_paired(messages):
+        """每个 assistant 的 tool_call_id 后面必须有对应的 tool 消息。"""
+        for idx, msg in enumerate(messages):
+            if msg.get("role") != "assistant" or not msg.get("tool_calls"):
+                continue
+            ids = {c.get("id", "") for c in msg["tool_calls"]}
+            for follow in messages[idx + 1:]:
+                if follow.get("role") == "assistant":
+                    break
+                if follow.get("role") == "tool":
+                    ids.discard(follow.get("tool_call_id", ""))
+            assert not ids, f"悬空的 tool_call: {ids}"
+
+    def test_interrupt_drops_unpaired_tool_calls(self):
+        # 模拟中断前状态: 已完成步骤(assistant+tool) + 未配对 assistant(id1,id2) + tool(id1)
+        pre_turn = [
+            {"role": "assistant", "content": "先查一下"},
+            {"role": "assistant", "content": "",
+             "tool_calls": [{"id": "id0", "function": {"name": "read_file"}}]},
+            {"role": "tool", "tool_call_id": "id0", "content": "文件内容"},
+            {"role": "assistant", "content": "",
+             "tool_calls": [{"id": "id1", "function": {"name": "read_file"}},
+                            {"id": "id2", "function": {"name": "web_search"}}]},
+            {"role": "tool", "tool_call_id": "id1", "content": "部分结果"},
+        ]
+        import unittest.mock as mock
+
+        cfg = self.cfg()
+        fake = self.fake_input(["第一问", KeyboardInterrupt()])
+        holder = {}
+
+        def capture(messages, cfg):
+            holder["messages"] = messages
+            messages.extend(pre_turn)
+            raise KeyboardInterrupt
+
+        with mock.patch.object(_cli_chat, "_input", return_value=fake), \
+                mock.patch.object(_cli_turn, "run_turn",
+                                  side_effect=capture), \
+                captured() as (out, err):
+            agent.run_chat(cfg)
+        msgs = holder["messages"]
+        # 未配对的 assistant 与 tool(id1) 应被删除
+        for msg in msgs:
+            if msg.get("role") == "assistant" and msg.get("tool_calls"):
+                ids = {c.get("id", "") for c in msg["tool_calls"]}
+                assert "id1" not in ids and "id2" not in ids
+            assert msg.get("tool_call_id") != "id1"
+        # 之前已完成的步骤保留
+        assert any(m.get("role") == "tool"
+                   and m.get("tool_call_id") == "id0" for m in msgs)
+        assert any(m.get("content") == "文件内容" for m in msgs)
+        # 中断标记存在
+        assert any("Ctrl+C 中断" in str(m.get("content", ""))
+                   for m in msgs if m.get("role") == "user")
+        self._assert_tool_calls_paired(msgs)
+
+    def test_interrupt_keeps_fully_paired_tail(self):
+        # 流式输出期间中断: 末尾已完整配对, 不应误删
+        pre_turn = [
+            {"role": "assistant", "content": "",
+             "tool_calls": [{"id": "id0", "function": {"name": "read_file"}}]},
+            {"role": "tool", "tool_call_id": "id0", "content": "文件内容"},
+        ]
+        import unittest.mock as mock
+
+        cfg = self.cfg()
+        fake = self.fake_input(["第一问", KeyboardInterrupt()])
+        holder = {}
+
+        def capture(messages, cfg):
+            holder["messages"] = messages
+            messages.extend(pre_turn)
+            raise KeyboardInterrupt
+
+        with mock.patch.object(_cli_chat, "_input", return_value=fake), \
+                mock.patch.object(_cli_turn, "run_turn",
+                                  side_effect=capture), \
+                captured() as (out, err):
+            agent.run_chat(cfg)
+        msgs = holder["messages"]
+        # 已完成的 assistant/tool 步骤保留
+        assert any(m.get("role") == "tool"
+                   and m.get("tool_call_id") == "id0" for m in msgs)
+        assert any(m.get("content") == "文件内容" for m in msgs)
+        assert any("Ctrl+C 中断" in str(m.get("content", ""))
+                   for m in msgs if m.get("role") == "user")
+        self._assert_tool_calls_paired(msgs)
+
     def fake_input(self, items):
         class FakeInput:
             def __init__(self, values):

@@ -1,7 +1,6 @@
 """工具定义与实现：文件读写、目录列举、正则搜索与 shell 执行。"""
 from __future__ import annotations
 
-import atexit
 import difflib
 import fnmatch
 import glob as glob_module
@@ -9,12 +8,6 @@ import hashlib
 import json
 import os
 import re
-import shlex
-import signal
-import subprocess
-import sys
-import tempfile
-import threading
 import time
 
 try:
@@ -22,75 +15,23 @@ try:
 except ImportError:  # Windows 等没有 termios 的平台
     termios = None
 
-from . import tool_index
 from .skills import all_skill_specs, run_skill, skill_specs
 from .skills._sources import reset_sources
 from .tools_fs import (
     DEFAULT_CAP_KEEP,
-    MAX_BATCH_EDITS,
     _as_bool,
     _as_int,
-    _atomic_write,
     _cap,
-    _clear_edit_history,
-    _clip_line,
-    _dir_entries,
     _display_path,
     _edit_file,
-    _edit_history,
-    _edit_items,
-    _edit_key,
-    _file_signature,
-    _file_state_error,
-    _file_states,
-    _fsync_directory,
     _list_dir,
-    _match_line_numbers,
-    _mismatch_hint,
-    _missing_path_error,
-    _oob_error,
     _path,
     _path_error,
     _read_file,
-    _record_read_state,
-    _remember_edit,
-    _remember_file_state,
-    _remember_read,
     _write_file,
     safe_path,
 )
-from .tools_shell import (
-    DEFAULT_SHELL_YIELD_MS,
-    LIVE_LINE_MAX,
-    LIVE_PREVIEW_MAX,
-    MAX_SHELL_SESSIONS,
-    _cleanup_shell_sessions,
-    _cwd_hint,
-    _new_shell_log,
-    _read_log_all,
-    _read_log_delta,
-    _register_shell_session,
-    _reject_dangerous,
-    _reject_interactive,
-    _resolve_yield_ms,
-    _rm_dangerous_target,
-    _run_shell,
-    _run_shell_common,
-    _run_shell_live,
-    _run_shell_session,
-    _run_shell_terminal,
-    _shell_background_result,
-    _shell_session,
-    _shell_session_message,
-    _shell_sessions,
-    _signal_process_group,
-    _spawn_shell,
-    _tail_text,
-    _terminate_shell_process,
-    _tty_available,
-    _wait_live,
-    running_shell_count,
-)
+from .tools_shell import _run_shell_live, _shell_session, _tty_available, running_shell_count
 
 GREP_MAX_MATCHES = 50
 GREP_SKIP_DIRS = {

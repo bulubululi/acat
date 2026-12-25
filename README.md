@@ -1,6 +1,6 @@
 # acat
 
-[![Python](https://img.shields.io/badge/python-3.8%2B-blue)](https://www.python.org/)
+[![Python](https://img.shields.io/badge/python-3.9%2B-blue)](https://www.python.org/)
 [![License](https://img.shields.io/badge/license-MITNC--1.0-blue)](LICENSE)
 
 [中文](#acat) | [English](#english)

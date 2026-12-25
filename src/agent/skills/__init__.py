@@ -176,10 +176,11 @@ def prompt_text(cfg) -> str:
         if prompt and _available(module, cfg):
             parts.append(f"【技能 {name}】\n{prompt.strip()}")
     if _PROMPTS_DIR.is_dir():
+        from ..fscache import read_text
         for path in sorted(_PROMPTS_DIR.glob("*.md")):
             if path.name.startswith(("_", ".")):
                 continue
-            text = path.read_text(encoding="utf-8").strip()
+            text = (read_text(str(path)) or "").strip()
             if text:
                 parts.append(f"【技能 {path.stem}】\n{text}")
     return "\n\n".join(parts)

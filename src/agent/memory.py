@@ -1,11 +1,14 @@
 """长期记忆文件：~/.Agent/memory.md 项目导航 + lessons.jsonl 踩坑库 + skills 技能库。"""
 from __future__ import annotations
 
+import atexit
 import hashlib
 import json
 import os
 import re
 import time
+
+from .fscache import read_text
 
 _STOP = {
     "the", "and", "for", "with", "this", "that", "you", "are", "can", "how",
@@ -298,11 +301,10 @@ def read_project_lessons(root: str) -> str:
     if not root:
         return ""
     path = os.path.join(root, "AGENTS.md")
-    try:
-        with open(path, encoding="utf-8", errors="replace") as f:
-            lines = f.read().splitlines()
-    except OSError:
+    text = read_text(path)
+    if text is None:
         return ""
+    lines = text.splitlines()
     if PROJECT_LESSONS_HEADER not in lines:
         return ""
     idx = lines.index(PROJECT_LESSONS_HEADER)
@@ -323,28 +325,61 @@ def list_lessons(status: str = "candidate"):
             if item.get("status", "active") == status]
 
 
+# 命中计数先攒在内存里：每轮对话都全量重写 lessons.jsonl 太浪费，
+# 等真正要写盘（改条目时）或进程退出时再一并落盘。
+_PENDING_HITS: dict[str, dict[str, int]] = {}
+
+
+def _apply_pending_hits(items, path: str) -> None:
+    """把攒下的命中次数合并进 items（原地修改）。"""
+    pending = _PENDING_HITS.pop(path, None)
+    if not pending:
+        return
+    for item in items:
+        count = pending.pop(item.get("id"), 0)
+        if count:
+            item["hits"] = item.get("hits", 0) + count
+            item["updated_at"] = time.strftime("%Y-%m-%d")
+
+
 def _rewrite_lessons(items):
     """原子写: 先写临时文件再 rename, 防止异常退出写坏 jsonl。"""
     path = lessons_path()
     if not path:
         return
+    _apply_pending_hits(items, path)
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         f.writelines(json.dumps(item, ensure_ascii=False) + "\n" for item in items)
     os.replace(tmp, path)
 
 
+def flush_pending_hits() -> None:
+    """把攒下的命中计数写入 lessons.jsonl（进程退出时自动调用）。"""
+    path = lessons_path()
+    if not path or path not in _PENDING_HITS:
+        return
+    try:
+        items = load_lessons()
+        if items:
+            _rewrite_lessons(items)
+    except OSError:
+        pass
+
+
+atexit.register(flush_pending_hits)
+
+
 def touch_lessons(ids):
-    """命中注入的条目更新 hits 和 updated_at。"""
-    items = load_lessons()
-    changed = False
-    for item in items:
-        if item.get("id") in ids:
-            item["hits"] = item.get("hits", 0) + 1
-            item["updated_at"] = time.strftime("%Y-%m-%d")
-            changed = True
-    if changed:
-        _rewrite_lessons(items)
+    """命中注入的条目累加 hits 计数；写盘延后到 flush_pending_hits。"""
+    path = lessons_path()
+    if not path or not ids:
+        return
+    pending = _PENDING_HITS.setdefault(path, {})
+    for lesson_id in ids:
+        if not lesson_id:
+            continue
+        pending[lesson_id] = pending.get(lesson_id, 0) + 1
 
 
 def promote_lesson(lesson_id: str) -> str:

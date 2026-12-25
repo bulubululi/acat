@@ -1,117 +1,28 @@
 """单轮对话执行：工具调用、多路读取、轮次控制。"""
 from __future__ import annotations
 
-import argparse
-import ast
 import copy
-import json
-import os
-import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 
-from .input import _auto_dir, _project_dir, _resolve_dir
 from .llm import (
     DEFAULT_KEEP_TURNS,
     REMINDER_MARK,
-    SUMMARY_MARK,
     _compact_history,
     _fit_max_tokens,
     _format_usage,
-    _handoff_summary,
     _needs_compaction,
-    _probe_context,
-    _reset_context_stats,
     _retry_budget,
     _retry_delay,
     chat,
 )
-from .memory import append_lesson, recall_lessons, recall_skills
-from .profile import append_global
-from .profile import entries as profile_entries
-from .prompts import DEFAULT_TEMP_ROOT, system_content, turn_context
-from .session import (
-    _auto_session_dir,
-    _list_auto_sessions,
-    _list_sessions,
-    _load_session_any,
-    _new_session_id,
-    _prune_auto_sessions,
-    _save_auto_session,
-    _save_session,
-    _session_dir,
-    _session_path,
-)
-from .skills import (
-    activate_skills,
-    activate_skills_from_messages,
-    reset_active_skills,
-)
-from .skills._sources import cited_sources, find_source, register_source
-from .skills.vision import DEFAULT_VISION_MODEL, DEFAULT_VISION_URL
-from .tools import (
-    DEFAULT_CAP_KEEP,
-    execute,
-    is_blocked_result,
-    is_error_result,
-    reset_conversation_state,
-    reset_tool_guard,
-)
-from . import machine, snapshots
+from .prompts import system_content
+from .skills._sources import register_source
+from .tools import execute, is_blocked_result, is_error_result, reset_tool_guard
 from .interject import Interjector
-from .ui import Terminal, _input, _ui
-from .config import Config
-from .cli_args import (
-    DEFAULT_COMPACT_RATIO,
-    DEFAULT_CONTEXT,
-    DEFAULT_MAX_CHARS,
-    DEFAULT_MAX_OUTPUT,
-    DEFAULT_MAX_STEPS,
-    DEFAULT_MAX_TOKENS,
-    DEFAULT_MAX_TOKENS_CAP,
-    DEFAULT_MODEL,
-    DEFAULT_READ_LINES,
-    DEFAULT_REASONING,
-    DEFAULT_RETRIES,
-    DEFAULT_SEARXNG_URL,
-    DEFAULT_SHELL_TIMEOUT,
-    DEFAULT_SHELL_YIELD_MS,
-    DEFAULT_TIMEOUT,
-    DEFAULT_URL,
-    NARRATE_EVERY,
-    _attach_ui,
-    _models_path,
-    _parse_tool_arguments,
-    _resolve_anysearch_key,
-    _resolve_context7_key,
-    _resolve_firecrawl_key,
-    _resolve_tavily_key,
-    _resolve_vision_key,
-    apply_profile,
-    build_parser,
-    load_profiles,
-    parse_args,
-    resolve_profile,
-)
-from .cli_commands import (
-    CTRL_C_EXIT_WINDOW,
-    _CORRECTION_MARKERS,
-    _CtrlCTracker,
-    _LessonTracker,
-    _all_sessions,
-    _append_changelog,
-    _append_turn_context,
-    _apply_loaded_session,
-    _autosave,
-    _handle_lessons,
-    _handle_skills,
-    _project_root_for,
-    _refresh_system,
-    _reset_runtime,
-    _show_profile,
-    _show_sources,
-)
-from .version import VERSION
+from .ui import _ui
+from .cli_args import NARRATE_EVERY, _parse_tool_arguments
+from .cli_commands import _append_changelog, _autosave, _show_sources
 
 
 

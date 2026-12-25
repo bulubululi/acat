@@ -605,7 +605,7 @@ def _parse_sse(resp, cfg, label: str, state=None, step=None,
 
     TTY 下边收边按行做 Markdown 排版输出, 非 TTY 下只累积, 由 run_turn 正常输出。
     TTY 下推理内容直接显示在当前屏幕, 内容/工具调用开始前按行清除;
-    非 TTY 或未开启 --show-reasoning 时只更新等待动画文字。
+    非 TTY 或用 --hide-reasoning 隐藏时只更新等待动画文字。
     state["printed"] 记录是否已经向屏幕输出过内容, 用于避免中断后重试重复输出。
     """
     ui = _ui(cfg)

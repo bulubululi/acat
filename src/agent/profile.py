@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import os
 
+from .fscache import read_text
+
 MAX_FILE_CHARS = 2000
 MAX_TOTAL_CHARS = 3000
 PROJECT_FILE_NAME = "AGENTS.md"
@@ -38,13 +40,8 @@ def entries(cfg):
         if not path:
             result.append(item)
             continue
-        try:
-            if not os.path.isfile(path):
-                result.append(item)
-                continue
-            with open(path, encoding="utf-8", errors="replace") as f:
-                raw = f.read()
-        except OSError:
+        raw = read_text(path)
+        if raw is None:
             result.append(item)
             continue
         item["exists"] = True

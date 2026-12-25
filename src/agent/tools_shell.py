@@ -15,7 +15,7 @@ import tempfile
 import threading
 import time
 
-from .tools_fs import _as_bool, _as_int, _cap
+from .tools_fs import _as_bool, _cap
 
 try:
     import termios

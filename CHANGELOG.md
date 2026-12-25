@@ -1,5 +1,17 @@
 # CHANGELOG
 
+## 2026-12-26 00:46
+
+- cli_chat.py: 修复交互模式 Ctrl+C 中断丢失该轮工具进度的问题——原 `del messages[mark + 1:]` 一刀切删掉本轮所有 assistant/tool 步骤，改为从尾部回退到最后一个完整配对点，只删末尾未配对的 assistant(tool_calls) 及其部分 tool 结果，保留已完成步骤、turn_context 提醒与插话；中断标记文案改为提示"已完成步骤见上文，请从断点继续"。
+- tests/test_ui_cli.py: 新增 test_interrupt_drops_unpaired_tool_calls（工具执行期间中断只删未配对部分）与 test_interrupt_keeps_fully_paired_tail（流式输出期间中断不误删），及 _assert_tool_calls_paired 配对规范校验。
+
+## 2026-12-24 01:03
+
+- 测试提速：tests/_support.py 的 mock HTTP 服务 serve_forever 设 poll_interval=0.01，252 个用例从约 55s 降到约 11s。
+- 减少每轮重复 IO：新增 src/agent/fscache.py（按路径+mtime+大小缓存文本读取），profile.md / AGENTS.md / 技能提示 *.md 走缓存；lessons 命中计数改为内存累积、退出或下次写盘时统一落盘（flush_pending_hits）；cli.py 启动时 load_profiles 只读一次。
+- 清理拆包后遗留的无用 import（cli.py / cli_chat.py / cli_turn.py / tools.py / ui.py / tools_shell.py，共约 290 个），保留测试与包导出仍引用的重导出。
+- README：Python 版本徽章 3.8+ 改为 3.9+（代码用了 str.removeprefix）。
+
 ## 2026-12-21 09:54
 
 - skills: 新增 big-task-protocol skill（~/.Agent/skills/big-task-protocol.md），触发关键词“复杂任务”/“大任务”激活分步模式（识别大活 → git 备份 → 建 /tmp 目录 → 分步执行 → 验收驱动）。

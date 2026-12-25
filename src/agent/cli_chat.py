@@ -2,39 +2,24 @@
 from __future__ import annotations
 
 
-import argparse
-import ast
-import copy
 import json
 import os
-import sys
 import time
-from concurrent.futures import ThreadPoolExecutor
 
 from .input import _auto_dir, _project_dir, _resolve_dir
 from .llm import (
-    DEFAULT_KEEP_TURNS,
-    REMINDER_MARK,
     SUMMARY_MARK,
     _compact_history,
-    _fit_max_tokens,
-    _format_usage,
     _handoff_summary,
-    _needs_compaction,
     _probe_context,
     _reset_context_stats,
-    _retry_budget,
-    _retry_delay,
-    chat,
 )
-from .memory import append_lesson, recall_lessons, recall_skills
+from .memory import recall_lessons
 from .profile import append_global
-from .profile import entries as profile_entries
-from .prompts import DEFAULT_TEMP_ROOT, system_content, turn_context
+from .prompts import system_content
 from .session import (
     _auto_session_dir,
     _list_auto_sessions,
-    _list_sessions,
     _load_session_any,
     _new_session_id,
     _prune_auto_sessions,
@@ -43,83 +28,29 @@ from .session import (
     _session_dir,
     _session_path,
 )
-from .skills import (
-    activate_skills,
-    activate_skills_from_messages,
-    reset_active_skills,
-)
-from .skills._sources import cited_sources, find_source, register_source
-from .skills.vision import DEFAULT_VISION_MODEL, DEFAULT_VISION_URL
-from .tools import (
-    DEFAULT_CAP_KEEP,
-    execute,
-    is_blocked_result,
-    is_error_result,
-    reset_conversation_state,
-    reset_tool_guard,
-)
-from . import machine, snapshots
-from .interject import Interjector
-from .ui import Terminal, _input, _ui
-from .config import Config
-from .cli_args import (
-    DEFAULT_COMPACT_RATIO,
-    DEFAULT_CONTEXT,
-    DEFAULT_MAX_CHARS,
-    DEFAULT_MAX_OUTPUT,
-    DEFAULT_MAX_STEPS,
-    DEFAULT_MAX_TOKENS,
-    DEFAULT_MAX_TOKENS_CAP,
-    DEFAULT_MODEL,
-    DEFAULT_READ_LINES,
-    DEFAULT_REASONING,
-    DEFAULT_RETRIES,
-    DEFAULT_SEARXNG_URL,
-    DEFAULT_SHELL_TIMEOUT,
-    DEFAULT_SHELL_YIELD_MS,
-    DEFAULT_TIMEOUT,
-    DEFAULT_URL,
-    NARRATE_EVERY,
-    _attach_ui,
-    _models_path,
-    _parse_tool_arguments,
-    _resolve_anysearch_key,
-    _resolve_context7_key,
-    _resolve_firecrawl_key,
-    _resolve_tavily_key,
-    _resolve_vision_key,
-    apply_profile,
-    build_parser,
-    load_profiles,
-    parse_args,
-    resolve_profile,
-)
+from .skills import activate_skills
+from .tools import execute
+from . import snapshots
+from .ui import _input, _ui
+from .cli_args import _models_path, apply_profile, load_profiles, resolve_profile
 from .cli_commands import (
-    CTRL_C_EXIT_WINDOW,
-    _CORRECTION_MARKERS,
     _CtrlCTracker,
     _LessonTracker,
     _all_sessions,
-    _append_changelog,
     _append_turn_context,
     _apply_loaded_session,
-    _autosave,
     _handle_lessons,
     _handle_skills,
-    _project_root_for,
     _refresh_system,
     _reset_runtime,
     _show_profile,
-    _show_sources,
 )
-from .version import VERSION
 
 
 
 
 
-from .cli_turn import _run_turn_with_interject, run_turn  # noqa: F401
-from .cli_turn import run_turn
+from .cli_turn import _run_turn_with_interject
 
 
 def run_chat(cfg) -> None:
@@ -497,10 +428,25 @@ def run_chat(cfg) -> None:
         try:
             _run_turn_with_interject(messages, cfg)
         except KeyboardInterrupt:
-            # 保留用户消息，删掉助手的半截回复，并补一条中断标记，
-            # 让模型下一轮知道上下文断在哪里。
-            del messages[mark + 1:]
-            messages.append({"role": "user", "content": "[系统] 上一条请求的回答被用户 Ctrl+C 中断，未完成。"})
+            # 保留用户消息和已完成的步骤，只回退末尾未配对的部分：
+            # 中断若发生在工具执行期间，末尾是 assistant(tool_calls) +
+            # 部分/零个 tool 结果，必须整段删掉以免留下悬空调用；
+            # 若发生在流式输出期间（末尾已完整配对），则什么都不删。
+            i = len(messages)
+            while i > mark + 1 and messages[i - 1].get("role") == "tool":
+                i -= 1
+            if (i > mark + 1
+                    and messages[i - 1].get("role") == "assistant"
+                    and messages[i - 1].get("tool_calls")):
+                pending = {c.get("id", "")
+                           for c in messages[i - 1]["tool_calls"]}
+                j = i
+                while j < len(messages) and messages[j].get("role") == "tool":
+                    pending.discard(messages[j].get("tool_call_id", ""))
+                    j += 1
+                if pending:
+                    del messages[i - 1:]
+            messages.append({"role": "user", "content": "[系统] 上一条请求的回答被用户 Ctrl+C 中断，未完成。已完成的步骤见上文，请从断点继续。"})
             _reset_context_stats(cfg)
             _persist_session()
             if ctrl_c.should_exit():
