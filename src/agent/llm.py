@@ -640,7 +640,7 @@ def _parse_sse(resp, cfg, label: str, state=None, step=None,
 
     def show_reasoning(text):
         nonlocal reasoning_active, reasoning_tried
-        if output_started or not getattr(cfg, "show_reasoning", True):
+        if output_started or not getattr(cfg, "show_reasoning", False):
             return False
         if not reasoning_tried:
             reasoning_tried = True

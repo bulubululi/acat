@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 2026-12-26 00:52
+
+- src/agent/llm.py
+- src/agent/ui.py
+
 ## 2026-12-26 00:51
 
 - src/agent/cli_args.py
@@ -485,3 +490,7 @@ memory.md 索引无需更新（acat 项目已有）。本地有未推送提交�
 - /Users/user/tools/Agent/docs/usage.md
 - /Users/user/tools/Agent/tests/test_model.py
 - /Users/user/tools/Agent/tests/test_ui_cli.py
+
+## 2026-12-26 00:51
+
+- /Users/user/tools/Agent/CHANGELOG.md

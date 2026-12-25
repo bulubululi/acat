@@ -430,7 +430,7 @@ class Terminal:
         rows.append(("压缩", f"自动 {'开' if cfg.auto_compact else '关'}"
                     f" · 阈值 {int(cfg.compact_ratio * 100)}% · 保留 {cfg.keep_turns} 轮"))
         rows.append(("流式", f"{'开启' if getattr(cfg, 'stream', True) else '关闭'}"
-                    f" · 推理显示 {'显示' if getattr(cfg, 'show_reasoning', True) else '隐藏'}"))
+                    f" · 推理显示 {'显示' if getattr(cfg, 'show_reasoning', False) else '隐藏'}"))
         rows.append(("最大步数", f"{cfg.max_steps} · 重试 {cfg.retries} 次 · 超时 {cfg.timeout}s"))
         return rows
 
