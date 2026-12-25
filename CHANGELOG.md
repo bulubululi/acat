@@ -494,3 +494,9 @@ memory.md 索引无需更新（acat 项目已有）。本地有未推送提交�
 ## 2026-12-26 00:51
 
 - /Users/user/tools/Agent/CHANGELOG.md
+
+## 2026-12-26 00:52
+
+- /Users/user/tools/Agent/src/agent/llm.py
+- /Users/user/tools/Agent/src/agent/ui.py
+- /Users/user/tools/Agent/CHANGELOG.md
