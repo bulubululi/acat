@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## 2026-12-26 00:51
+
+- src/agent/cli_args.py
+- src/agent/config.py
+- src/agent/ui.py
+- docs/usage.md
+- tests/test_ui_cli.py
+- tests/test_model.py
+
 ## 2026-12-26 00:46
 
 - cli_chat.py: 修复交互模式 Ctrl+C 中断丢失该轮工具进度的问题——原 `del messages[mark + 1:]` 一刀切删掉本轮所有 assistant/tool 步骤，改为从尾部回退到最后一个完整配对点，只删末尾未配对的 assistant(tool_calls) 及其部分 tool 结果，保留已完成步骤、turn_context 提醒与插话；中断标记文案改为提示"已完成步骤见上文，请从断点继续"。
@@ -463,3 +472,16 @@ memory.md 索引无需更新（acat 项目已有）。本地有未推送提交�
 
 - /Users/user/tools/Agent/LICENSE
 - /Users/user/tools/Agent/README.md
+
+## 2026-12-26 00:47
+
+- /Users/user/tools/Agent/CHANGELOG.md
+
+## 2026-12-26 00:50
+
+- /Users/user/tools/Agent/src/agent/cli_args.py
+- /Users/user/tools/Agent/src/agent/config.py
+- /Users/user/tools/Agent/src/agent/ui.py
+- /Users/user/tools/Agent/docs/usage.md
+- /Users/user/tools/Agent/tests/test_model.py
+- /Users/user/tools/Agent/tests/test_ui_cli.py

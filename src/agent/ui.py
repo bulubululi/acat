@@ -809,7 +809,7 @@ class Terminal:
                     and os.environ.get("TERM") != "dumb")
 
     def reasoning_begin(self) -> bool:
-        """在当前屏幕显示推理内容；结束时清除这几行。"""
+        """在当前屏幕显示推理内容；结束时清除这几行（超过一屏时连滚动历史一起清）。"""
         if not self.reasoning_capable():
             return False
         columns, _ = self._term_size()
@@ -871,7 +871,8 @@ class Terminal:
         lines = self._reasoning_lines
         rows = self._term_size()[1]
         if lines >= rows:
-            sys.stderr.write("\033[2J\033[H")
+            # \033[3J 连滚动历史（scrollback）一起清，避免长推理留在翻屏历史里
+            sys.stderr.write("\033[2J\033[3J\033[H")
         elif lines > 0:
             sys.stderr.write(f"\033[{lines}A\033[J")
         sys.stderr.flush()

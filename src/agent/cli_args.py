@@ -341,10 +341,10 @@ def build_parser():
                     help="禁用流式输出, 等完整响应后一次性显示")
     ap.set_defaults(stream=True)
     ap.add_argument("--show-reasoning", dest="show_reasoning", action="store_true",
-                    help="显示推理正文（默认开启）")
+                    help="显示推理正文（默认隐藏，显示时输出前清除、不进入历史）")
     ap.add_argument("--hide-reasoning", dest="show_reasoning", action="store_false",
                     help="隐藏推理正文，只显示“推理中”等待提示")
-    ap.set_defaults(show_reasoning=True)
+    ap.set_defaults(show_reasoning=False)
     ap.add_argument("--show-tools", dest="show_tools", action="store_true",
                     help="工具调用显示完整参数与结果（默认只显示成功/失败）")
     ap.set_defaults(show_tools=False)

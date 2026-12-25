@@ -145,7 +145,7 @@ python3 -m pip install --user prompt_toolkit rich
 | `--no-auto-compact` | — | — | 禁用自动压缩（默认开启；`/compact` 仍可用） |
 | `--no-auto-save` | — | — | 交互会话不自动保存到 `~/.Agent/sessions/auto/`（默认开启） |
 | `--no-stream` | — | — | 禁用 SSE 流式输出，等完整响应后一次性显示（默认流式） |
-| `--show-reasoning` | — | — | 显示推理正文（默认隐藏，只显示“推理中”等待提示） |
+| `--show-reasoning` | — | — | 显示推理正文（默认隐藏，只显示“推理中”等待提示；显示时输出前清除，不进入历史） |
 | `--show-tools` | — | — | 工具调用显示完整参数与结果（默认只显示成功/失败一行） |
 | `--timeout` | — | 600 | 单次模型请求超时秒数；支持 `600` 或 `15s` |
 | `--retries` | — | 2 | 请求失败或模型空响应后的重试次数 |

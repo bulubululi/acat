@@ -746,7 +746,7 @@ class ModelTests(AgentTestCase):
 
     def test_reasoning_display_flag(self):
         cfg = self.cfg()
-        self.assertTrue(getattr(cfg, "show_reasoning", False))
+        self.assertFalse(getattr(cfg, "show_reasoning", True))
         shown = agent.parse_args(["-r", self.root, "--show-reasoning",
                                   "--no-stream"])
         self.assertTrue(shown.show_reasoning)

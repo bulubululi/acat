@@ -946,6 +946,37 @@ class UiAndCliTests(AgentTestCase):
         self.assertIn("\r\033[2K", err.getvalue())
         self.assertIn("\033[3A\033[J", err.getvalue())
 
+    def test_show_reasoning_default_hidden(self):
+        self.assertIs(agent.Config().show_reasoning, False)
+        parser = agent.build_parser()
+        self.assertIs(parser.parse_args([]).show_reasoning, False)
+        self.assertIs(parser.parse_args(["--show-reasoning"]).show_reasoning, True)
+        self.assertIs(parser.parse_args(["--hide-reasoning"]).show_reasoning, False)
+
+    def test_reasoning_end_clears_scrollback(self):
+        import unittest.mock as mock
+        term = agent.Terminal(no_color=True, no_spinner=True)
+        # 超过一屏：连滚动历史一起清
+        err = io.StringIO()
+        with mock.patch.object(sys, "stderr", err), \
+                mock.patch.object(term, "reasoning_capable", return_value=True), \
+                mock.patch.object(term, "_term_size", return_value=(80, 24)):
+            self.assertTrue(term.reasoning_begin())
+            term.reasoning_write("line\n" * 30)
+            term.reasoning_end()
+        self.assertIn("\033[2J\033[3J\033[H", err.getvalue())
+        # 短推理：上移 lines 行清到屏底，不清滚动历史
+        err = io.StringIO()
+        with mock.patch.object(sys, "stderr", err), \
+                mock.patch.object(term, "reasoning_capable", return_value=True), \
+                mock.patch.object(term, "_term_size", return_value=(80, 24)):
+            self.assertTrue(term.reasoning_begin())
+            term.reasoning_write("a\nb\nc\n")
+            term.reasoning_end()
+        out = err.getvalue()
+        self.assertNotIn("\033[3J", out)
+        self.assertIn("\033[4A\033[J", out)
+
     def test_ctrl_c_tracker(self):
         tracker = agent._CtrlCTracker(window=5)
         self.assertFalse(tracker.should_exit())
